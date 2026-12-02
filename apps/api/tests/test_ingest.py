@@ -271,7 +271,7 @@ def test_an_empty_column_is_not_reported_as_repaired() -> None:
             "real": pd.Series(["9,71", "9,80"], dtype=object),
         }
     )
-    assert repair_decimal_commas(frame) == ["real"]
+    assert repair_decimal_commas(frame) == (["real"], [])
     assert frame["real"].tolist() == [9.71, 9.80]
 
 
@@ -645,7 +645,8 @@ def test_the_dropped_rows_are_named_the_way_a_person_counts_them(
     body = _ingest(client, "g.csv", b"x,y\n1.0,2.0\n,4.0\n5.0,6.0\nabc,7.0\n9.0,8.0\n")
     [dropped] = [w for w in body["warnings"] if w["code"] == "ingest.cells-dropped"]
     assert dropped["message"] == (
-        "Column 'x': dropped 2 missing/non-numeric cell(s) at data row(s) 2, 4."
+        "Column 'x': dropped 2 missing, non-numeric or non-finite cell(s) "
+        "at data row(s) 2, 4."
     )
 
 
@@ -679,3 +680,391 @@ def test_trailing_blanks_leave_the_earlier_rows_where_they_were(
     columns = {c["name"]: c for c in body["columns"]}
     assert columns["x"]["rows"] == [0, 1]
     assert columns["x"]["dropped_missing"] == 2
+
+
+# --- T-0110: locale, kinds of column, non-finite cells, sheet extent ----------
+
+
+def _xlsx_post(client: TestClient, data: bytes, name: str = "w.xlsx") -> dict[str, Any]:
+    resp = client.post("/ingest", files={"file": (name, data, "application/x")})
+    assert resp.status_code == 200, resp.text
+    return cast(dict[str, Any], resp.json())
+
+
+def test_an_xlsx_column_of_text_decimals_is_read_like_the_same_csv(
+    client: TestClient,
+) -> None:
+    """The repair ran only for .csv: the identical column in a workbook came back
+    as an 'ignored non-numeric column' (API-16)."""
+    frame = pd.DataFrame({"Teil": [1, 2, 3], "Wert": ["9,71", "9,72", "9,70"]})
+    body = _xlsx_post(client, _xlsx(frame))
+    assert _values(body) == {"Teil": [1.0, 2.0, 3.0], "Wert": [9.71, 9.72, 9.70]}
+    assert body["ignored_columns"] == []
+    assert _codes(body) == ["ingest.decimal-comma-detected"]
+
+
+@pytest.mark.parametrize("placeholder", ["n.a.", "-", "--", "k.a.", "N.A."])
+def test_one_placeholder_cell_does_not_discard_a_german_column(
+    client: TestClient, placeholder: str
+) -> None:
+    """A single 'n.a.' made the whole column 'non-numeric', while an empty cell,
+    or the same placeholder in a dot-decimal column, was merely dropped (API-16)."""
+    raw = f"d;e\n9,71;1,5\n9,72;{placeholder}\n9,70;3,1\n".encode()
+    body = _ingest(client, "g.csv", raw)
+    columns = {c["name"]: c for c in body["columns"]}
+    assert columns["e"]["values"] == [1.5, 3.1]
+    assert columns["e"]["rows"] == [0, 2]
+    assert columns["e"]["dropped_missing"] == 1
+    assert body["ignored_columns"] == []
+
+
+def test_a_column_of_placeholders_alone_is_not_a_german_column(
+    client: TestClient,
+) -> None:
+    body = _ingest(client, "g.csv", b"d;e\n9,71;n.a.\n9,72;-\n")
+    assert body["ignored_columns"] == ["e"]
+    assert _values(body) == {"d": [9.71, 9.72]}
+
+
+def test_a_placeholder_does_not_excuse_a_word_in_a_german_column(
+    client: TestClient,
+) -> None:
+    """The repair still needs every other cell to be a decimal."""
+    body = _ingest(client, "g.csv", b"d;e\n9,71;1,5\n9,72;n.a.\n9,70;abc\n")
+    assert body["ignored_columns"] == ["e"]
+
+
+@pytest.mark.parametrize(
+    ("cell", "value"),
+    [
+        ("+1,5", 1.5),
+        ("1,5E-3", 0.0015),
+        ("-2,5e2", -250.0),
+        ("1 234,5", 1234.5),
+        ("1" + chr(0xA0) + "234,5", 1234.5),
+        ("1.234.567,8", 1234567.8),
+    ],
+)
+def test_signs_exponents_and_space_thousands_are_german_decimals_too(
+    client: TestClient, cell: str, value: float
+) -> None:
+    raw = f"d;x\n{cell};1\n2,5;2\n".encode()
+    body = _ingest(client, "g.csv", raw)
+    assert _values(body)["d"] == [value, 2.5]
+
+
+def test_a_quoted_1_234_is_read_as_a_decimal_but_the_other_reading_is_named(
+    client: TestClient,
+) -> None:
+    """'1,234' is 1.234 in a German file and 1234 in an English one; the bytes do
+    not say which. The default stays, and the note names the alternative so a
+    1000-fold scale error cannot pass unseen (API-16)."""
+    body = _ingest(client, "t.csv", b'd\n"1,234"\n"2,500"\n"3,100"\n')
+    assert _values(body) == {"d": [1.234, 2.5, 3.1]}
+    [note] = [
+        w for w in body["warnings"] if w["code"] == "ingest.decimal-comma-detected"
+    ]
+    assert "thousands separator" in note["message"]
+    assert "1000" in note["message"]
+
+
+def test_an_unambiguous_decimal_comma_note_does_not_raise_the_thousands_question(
+    client: TestClient,
+) -> None:
+    body = _ingest(client, "t.csv", b'd\n"9,71"\n"10,5"\n')
+    [note] = [
+        w for w in body["warnings"] if w["code"] == "ingest.decimal-comma-detected"
+    ]
+    assert "thousands" not in note["message"]
+
+
+def _workbook(**columns: list[object]) -> bytes:
+    return _xlsx(pd.DataFrame(columns))
+
+
+def test_date_and_flag_columns_are_not_offered_as_measurements(
+    client: TestClient,
+) -> None:
+    """A datetime arrived as epoch microseconds and True/False as 0/1, both as
+    ordinary numeric columns the page preselected (API-7)."""
+    when = pd.to_datetime(["2026-09-01 08:30", "2026-09-02 08:30", "2026-09-03 08:30"])
+    data = _xlsx(
+        pd.DataFrame(
+            {
+                "Datum": when,
+                "Messwert": [9.7, 9.71, 9.69],
+                "OK": [True, False, True],
+            }
+        )
+    )
+    body = _xlsx_post(client, data)
+    assert _values(body) == {"Messwert": [9.7, 9.71, 9.69]}
+    assert body["ignored_columns"] == ["Datum", "OK"]
+    [note] = [
+        w
+        for w in body["warnings"]
+        if w["code"] == "ingest.date-or-flag-columns-ignored"
+    ]
+    assert "Datum" in note["message"]
+    assert "OK" in note["message"]
+    # They are not also called "non-numeric": that message is for text.
+    assert "ingest.non-numeric-columns-ignored" not in _codes(body)
+
+
+def test_a_true_false_column_in_a_csv_is_a_flag_not_a_measurement(
+    client: TestClient,
+) -> None:
+    body = _ingest(client, "f.csv", b"ok,x\nTrue,1.5\nFalse,2.5\nTrue,3.5\n")
+    assert _values(body) == {"x": [1.5, 2.5, 3.5]}
+    assert body["ignored_columns"] == ["ok"]
+
+
+def test_a_flag_column_with_a_blank_cell_is_still_a_flag(client: TestClient) -> None:
+    """Blank turns the dtype to object; the values are still booleans."""
+    body = _ingest(client, "f.csv", b"ok,x\nTrue,1.5\n,2.5\nFalse,3.5\n")
+    assert body["ignored_columns"] == ["ok"]
+    assert "ingest.date-or-flag-columns-ignored" in _codes(body)
+
+
+def test_a_workbook_date_column_with_a_blank_cell_is_still_a_date(
+    client: TestClient,
+) -> None:
+    import datetime as dt
+
+    frame = pd.DataFrame(
+        {
+            "Datum": pd.Series(
+                [dt.date(2026, 9, 1), None, dt.date(2026, 9, 3)], dtype=object
+            ),
+            "m": [1.0, 2.0, 3.0],
+        }
+    )
+    body = _xlsx_post(client, _xlsx(frame))
+    assert body["ignored_columns"] == ["Datum"]
+    assert _values(body) == {"m": [1.0, 2.0, 3.0]}
+
+
+@pytest.mark.parametrize("token", ["inf", "-inf", "Infinity", "-Infinity", "1e999"])
+def test_a_non_finite_cell_is_dropped_and_counted_not_returned_as_null(
+    client: TestClient, token: str
+) -> None:
+    """`inf` came back as JSON null inside a list[float] with nothing dropped
+    and no warning (API-5)."""
+    raw = f"d\n9.71\n{token}\n9.70\n".encode()
+    body = _ingest(client, "i.csv", raw)
+    [column] = body["columns"]
+    assert column["values"] == [9.71, 9.70]
+    assert column["rows"] == [0, 2]
+    assert column["dropped_missing"] == 1
+    assert None not in column["values"]
+    [dropped] = [w for w in body["warnings"] if w["code"] == "ingest.cells-dropped"]
+    assert "non-finite" in dropped["message"]
+
+
+def test_a_column_of_only_non_finite_cells_is_ignored(client: TestClient) -> None:
+    body = _ingest(client, "i.csv", b"d,x\ninf,1\n-inf,2\n")
+    assert body["ignored_columns"] == ["d"]
+
+
+def test_a_workbook_with_a_stray_far_right_cell_is_refused_before_it_is_read(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 33 KB workbook with one cell in column XFD needed a gigabyte: pandas
+    pads every row to the sheet's declared width (API-4)."""
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        pd.DataFrame({"m": [float(r) for r in range(1, 49)]}).to_excel(
+            writer, sheet_name="Daten", index=False
+        )
+        writer.sheets["Daten"]["XFD1"] = "stray"
+
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the sheet was materialised")
+
+    monkeypatch.setattr("capstat_api.tabular.pd.ExcelFile.parse", never)
+
+    resp = client.post(
+        "/ingest", files={"file": ("w.xlsx", buffer.getvalue(), "application/x")}
+    )
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert "'Daten'" in detail
+    assert "16384 columns" in detail
+    assert "stray cell" in detail
+
+
+def test_a_sheet_over_the_cell_budget_is_refused_by_its_size(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("capstat_api.tabular.MAX_CELLS", 100)
+    frame = pd.DataFrame({"a": range(60), "b": range(60)})
+    resp = client.post(
+        "/ingest", files={"file": ("w.xlsx", _xlsx(frame), "application/x")}
+    )
+    assert resp.status_code == 422
+    assert "61 rows" in resp.json()["detail"]
+    assert "2 columns" in resp.json()["detail"]
+
+
+def test_a_sheet_within_the_budget_is_read_whole(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The negative side: the guard counts the declared extent, header included,
+    and a sheet exactly at the budget passes."""
+    monkeypatch.setattr("capstat_api.tabular.MAX_CELLS", 122)
+    frame = pd.DataFrame({"a": range(60), "b": range(60)})
+    body = _xlsx_post(client, _xlsx(frame))
+    assert body["n_rows"] == 60
+
+
+def test_a_workbook_that_declares_no_extent_is_measured_by_reading_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Some writers omit the <dimension> element; the guard must not wave those
+    through."""
+    import re
+    import zipfile
+
+    monkeypatch.setattr("capstat_api.tabular.MAX_CELLS", 10)
+    source = io.BytesIO(_xlsx(pd.DataFrame({"a": range(20)})))
+    stripped = io.BytesIO()
+    with zipfile.ZipFile(source) as zin, zipfile.ZipFile(stripped, "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                data = re.sub(rb"<dimension[^>]*/>", b"", data)
+                assert b"<dimension" not in data
+            zout.writestr(item, data)
+    resp = client.post(
+        "/ingest", files={"file": ("w.xlsx", stripped.getvalue(), "application/x")}
+    )
+    assert resp.status_code == 422
+    assert "21 rows" in resp.json()["detail"]
+
+
+def test_a_csv_with_an_absurd_number_of_columns_is_refused(
+    client: TestClient,
+) -> None:
+    """100,000 header fields in 100 KB took 38 s; no spreadsheet writes that."""
+    raw = b"," * 1500 + b"\n" + b"1" + b"," * 1500 + b"\n"
+    resp = client.post("/ingest", files={"file": ("w.csv", raw, "text/csv")})
+    assert resp.status_code == 422
+    assert "1501 columns" in resp.json()["detail"]
+
+
+def test_a_long_list_of_ignored_columns_is_cut_short_in_the_message(
+    client: TestClient,
+) -> None:
+    """16,382 phantom column names made a 251 KB warning (API-4)."""
+    header = ",".join(f"t{i}" for i in range(30)) + ",x"
+    row = ",".join("a" for _ in range(30)) + ",1"
+    body = _ingest(client, "w.csv", f"{header}\n{row}\n".encode())
+    assert len(body["ignored_columns"]) == 30
+    [note] = [
+        w for w in body["warnings"] if w["code"] == "ingest.non-numeric-columns-ignored"
+    ]
+    assert "t19" in note["message"]
+    assert "t20" not in note["message"]
+    assert "and 10 more" in note["message"]
+
+
+def _without_dimension(workbook: bytes) -> bytes:
+    """The same workbook with the first sheet's <dimension> element removed."""
+    import re
+    import zipfile
+
+    stripped = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(workbook)) as zin,
+        zipfile.ZipFile(stripped, "w") as zout,
+    ):
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                data = re.sub(rb"<dimension[^>]*/>", b"", data)
+                assert b"<dimension" not in data
+            zout.writestr(item, data)
+    return stripped.getvalue()
+
+
+def test_an_empty_workbook_that_declares_no_extent_is_not_a_crash(
+    client: TestClient,
+) -> None:
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        pd.DataFrame().to_excel(writer, index=False)
+    body = _xlsx_post(client, _without_dimension(buffer.getvalue()))
+    assert body["columns"] == []
+    assert "ingest.no-numeric-columns" in _codes(body)
+
+
+@pytest.mark.parametrize("columns", [3, 4])
+def test_the_column_budget_is_inclusive(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, columns: int
+) -> None:
+    monkeypatch.setattr("capstat_api.tabular.MAX_COLUMNS", 3)
+    header = ",".join(f"c{i}" for i in range(columns))
+    row = ",".join("1" for _ in range(columns))
+    resp = client.post(
+        "/ingest",
+        files={"file": ("w.csv", f"{header}\n{row}\n".encode(), "text/csv")},
+    )
+    assert resp.status_code == (200 if columns == 3 else 422)
+
+
+def test_exactly_as_many_ignored_columns_as_fit_get_no_and_more(
+    client: TestClient,
+) -> None:
+    header = ",".join(f"t{i}" for i in range(20)) + ",x"
+    row = ",".join("a" for _ in range(20)) + ",1"
+    body = _ingest(client, "w.csv", f"{header}\n{row}\n".encode())
+    [note] = [
+        w for w in body["warnings"] if w["code"] == "ingest.non-numeric-columns-ignored"
+    ]
+    assert note["message"].endswith("t18, t19.")
+
+
+def test_a_german_placeholder_without_the_last_dot_is_a_placeholder_too(
+    client: TestClient,
+) -> None:
+    body = _ingest(client, "g.csv", b"d;e\n9,71;1,5\n9,72;n.a\n9,70;3,1\n")
+    assert _values(body)["e"] == [1.5, 3.1]
+
+
+def test_a_column_is_a_thousands_question_only_when_a_value_looks_like_one(
+    client: TestClient,
+) -> None:
+    """Any lookalike raises the question, not only a column made of them."""
+    body = _ingest(client, "t.csv", b'd\n"1,234"\n"9,5"\n')
+    [note] = [
+        w for w in body["warnings"] if w["code"] == "ingest.decimal-comma-detected"
+    ]
+    assert "thousands separator" in note["message"]
+
+
+def test_kinds_of_column_that_cannot_be_measurements() -> None:
+    """The kind is decided on the data's own type, not on what it converts to."""
+    import datetime as dt
+
+    from capstat_api.tabular import extract_columns
+
+    frame = pd.DataFrame(
+        {
+            "duration": pd.to_timedelta([1, 2, 3], unit="s"),
+            "blank": pd.Series([None, None, None], dtype=object),
+            "mixed": pd.Series([True, "maybe", False], dtype=object),
+            "when": pd.Series([dt.datetime(2026, 9, 1)] * 3),
+            "m": [1.0, 2.0, 3.0],
+        }
+    )
+    found = extract_columns(frame, [])
+    assert [c.name for c in found.columns] == ["m"]
+    assert found.ignored == ["duration", "blank", "mixed", "when"]
+    codes = {w.code: w.message for w in found.warnings}
+    # Only the types that are not measurements are called that; an empty column
+    # and a column of mixed text are "non-numeric".
+    assert "duration" in codes["ingest.date-or-flag-columns-ignored"]
+    assert "when" in codes["ingest.date-or-flag-columns-ignored"]
+    assert "blank" not in codes["ingest.date-or-flag-columns-ignored"]
+    assert "mixed" not in codes["ingest.date-or-flag-columns-ignored"]
+    assert "blank, mixed" in codes["ingest.non-numeric-columns-ignored"]

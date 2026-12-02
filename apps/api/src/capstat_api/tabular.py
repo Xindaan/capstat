@@ -32,9 +32,28 @@ class UnsupportedFile(ValueError):
 _CANDIDATE_DELIMITERS = ",;\t|"
 _DELIMITER_NAMES = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a pipe"}
 
-# 9,71 and 1.234,56 -- a decimal comma, with optional thousands dots. Anchored,
-# so "a,b" and "1,2,3" do not match and are left as the text they are.
-_DECIMAL_COMMA = re.compile(r"^-?\d+(?:\.\d{3})*,\d+$")
+# 9,71 and 1.234,56 -- a decimal comma, with optional thousands dots (or spaces,
+# which German and French exports use), a sign and an exponent. Anchored, so
+# "a,b" and "1,2,3" do not match and are left as the text they are.
+_DECIMAL_COMMA = re.compile(
+    r"^[+-]?\d+(?:[. \u00a0]\d{3})*,\d+(?:[eE][+-]?\d+)?$",
+)
+
+# What a German spreadsheet puts where a reading is missing. pandas already
+# treats "n/a", "NA" and "null" as missing; these are the ones it does not.
+_PLACEHOLDERS = frozenset({"n.a.", "n.a", "k.a.", "-", "--"})
+
+# "1,234" is 1.234 in a German file and 1234 in an English one.
+_THOUSANDS_LOOKALIKE = re.compile(r"^[+-]?\d{1,3},\d{3}$")
+
+# Far beyond any SPC study and below what a spreadsheet allows (16,384 columns,
+# a million rows). A stray cell at the end of the sheet makes pandas pad every
+# row to the declared width: 33 KB of workbook needed a gigabyte (API-4).
+MAX_COLUMNS = 1_000
+MAX_CELLS = 5_000_000
+
+# Names listed in a warning before it says "and N more".
+_NAMES_SHOWN = 20
 
 # utf-8-sig first: Excel writes a byte-order mark, and reading it as plain
 # utf-8 leaves it glued to the first column name. cp1252 is the Western-European
@@ -167,19 +186,27 @@ def _check_rows(text: str, layout: CsvLayout) -> list[str]:
     return header or []
 
 
-def repair_decimal_commas(frame: pd.DataFrame) -> list[str]:
+def repair_decimal_commas(frame: pd.DataFrame) -> tuple[list[str], list[str]]:
     """Re-read, in place, any column whose values are all European decimals.
+
+    Returns the repaired column names, and which of those also read as US
+    thousands ("1,234" is 1234 there).
 
     Only a column that is *entirely* decimal commas is touched. A column holding
     "1,2" alongside "abc" is genuinely text and is left alone -- repairing a
-    column that merely looks numeric is how a label becomes a measurement.
+    column that merely looks numeric is how a label becomes a measurement. Known
+    placeholders ("n.a.", "-") do not count against a column: one of them used
+    to turn a whole German column into "non-numeric", while an empty cell was
+    merely dropped (API-16). They become missing cells, counted like any other.
     """
     repaired: list[str] = []
+    ambiguous: list[str] = []
     for name in frame.columns:
         series = frame[name]
         if pd.api.types.is_numeric_dtype(series):
             continue
         text = series.dropna().astype(str).str.strip()
+        text = text[~text.str.lower().isin(_PLACEHOLDERS)]
         if text.empty:
             continue
         looks_european = text.map(lambda v: _DECIMAL_COMMA.match(str(v)) is not None)
@@ -188,12 +215,29 @@ def repair_decimal_commas(frame: pd.DataFrame) -> list[str]:
         frame[name] = pd.to_numeric(
             series.astype(str)
             .str.strip()
-            .str.replace(".", "", regex=False)
+            .str.replace(r"[. \u00a0]", "", regex=True)
             .str.replace(",", ".", regex=False),
             errors="coerce",
         )
         repaired.append(str(name))
-    return repaired
+        if bool(
+            text.map(lambda v: _THOUSANDS_LOOKALIKE.match(str(v)) is not None).any()
+        ):
+            ambiguous.append(str(name))
+    return repaired, ambiguous
+
+
+def _decimal_comma_note(repaired: list[str], ambiguous: list[str]) -> Caveat:
+    message = (
+        f"Read a decimal comma as the decimal mark in column(s): {', '.join(repaired)}."
+    )
+    if ambiguous:
+        message += (
+            f" Column(s) {', '.join(ambiguous)} hold values like 1,234: read as "
+            "1.234, but if the comma is a thousands separator they are 1000 "
+            "times too small -- check before using them."
+        )
+    return Caveat("ingest.decimal-comma-detected", message)
 
 
 def _name_by_position(frame: pd.DataFrame) -> None:
@@ -221,6 +265,11 @@ def _read_csv(raw: bytes) -> tuple[pd.DataFrame, list[Caveat]]:
         )
     layout = detect_layout(text)
     header = _check_rows(text, layout)
+    if len(header) > MAX_COLUMNS:
+        raise ValueError(
+            f"The file has {len(header)} columns, more than the {MAX_COLUMNS} "
+            "capstat reads. Delete the unused columns and upload again."
+        )
     if layout.single_column:
         notes.append(
             Caveat(
@@ -262,16 +311,34 @@ def _read_csv(raw: bytes) -> tuple[pd.DataFrame, list[Caveat]]:
     )
     if headerless:
         _name_by_position(frame)
-    repaired = repair_decimal_commas(frame)
+    repaired, ambiguous = repair_decimal_commas(frame)
     if repaired:
-        notes.append(
-            Caveat(
-                "ingest.decimal-comma-detected",
-                "Read a decimal comma as the decimal mark in column(s): "
-                f"{', '.join(repaired)}.",
-            )
-        )
+        notes.append(_decimal_comma_note(repaired, ambiguous))
     return frame, notes
+
+
+def _check_sheet_extent(book: pd.ExcelFile) -> None:
+    """Refuse a first sheet whose declared extent is beyond what capstat reads.
+
+    Measured from the sheet's own <dimension> element through the workbook
+    pandas already opened in openpyxl's streaming mode, i.e. before anything is
+    materialised: that is the point. A sheet that declares no extent is measured
+    by streaming it once.
+    """
+    name = book.sheet_names[0]
+    sheet = book.book[name]
+    if sheet.max_row is None or sheet.max_column is None:
+        shape = [len(row) for row in sheet.iter_rows(values_only=True)]
+        rows, cols = len(shape), max(shape, default=0)
+    else:
+        rows, cols = sheet.max_row, sheet.max_column
+    if cols > MAX_COLUMNS or rows * cols > MAX_CELLS:
+        raise ValueError(
+            f"The sheet {name!r} spans {cols} columns and {rows} rows, more than "
+            f"capstat reads ({MAX_COLUMNS} columns, {MAX_CELLS} cells). A stray "
+            "cell far to the right or far below the data widens the sheet: "
+            "delete the unused columns and rows, save, and upload again."
+        )
 
 
 def read_frame(filename: str, raw: bytes) -> tuple[pd.DataFrame, list[Caveat]]:
@@ -293,6 +360,7 @@ def read_frame(filename: str, raw: bytes) -> tuple[pd.DataFrame, list[Caveat]]:
                     f"({sheets[0]!r}) was read.",
                 )
             )
+        _check_sheet_extent(book)
         frame = book.parse(sheets[0])
         # A number where a column name belongs means the sheet has no header row
         # and pandas has just spent its first measurement on the labels.
@@ -303,6 +371,9 @@ def read_frame(filename: str, raw: bytes) -> tuple[pd.DataFrame, list[Caveat]]:
             frame = book.parse(sheets[0], header=None)
             _name_by_position(frame)
             notes.append(_headerless_note())
+        repaired, ambiguous = repair_decimal_commas(frame)
+        if repaired:
+            notes.append(_decimal_comma_note(repaired, ambiguous))
         return frame, notes
 
     raise UnsupportedFile(f"Unsupported file type: {filename!r}. Use .csv or .xlsx.")
@@ -338,6 +409,29 @@ class Extraction:
 _ROWS_SHOWN = 10
 
 
+def _names_text(names: list[str]) -> str:
+    """Column names for a message, cut short: 16,382 phantom names are 251 KB."""
+    shown = ", ".join(names[:_NAMES_SHOWN])
+    more = len(names) - _NAMES_SHOWN
+    return f"{shown} and {more} more" if more > 0 else shown
+
+
+def _is_date_or_flag(series: pd.Series) -> bool:
+    """A datetime, timedelta or boolean column -- also a bool one with blanks."""
+    if (
+        pd.api.types.is_bool_dtype(series)
+        or pd.api.types.is_datetime64_any_dtype(series)
+        or pd.api.types.is_timedelta64_dtype(series)
+    ):
+        return True
+    present = series.dropna()
+    return bool(
+        series.dtype == object
+        and not present.empty
+        and present.map(lambda v: isinstance(v, bool)).all()
+    )
+
+
 def _rows_text(rows: list[int]) -> str:
     """1-based data rows, the way a person counts them, capped for the eye."""
     shown = ", ".join(str(r + 1) for r in rows[:_ROWS_SHOWN])
@@ -361,11 +455,26 @@ def extract_columns(frame: pd.DataFrame, notes: list[Caveat]) -> Extraction:
     """
     columns: list[Column] = []
     ignored: list[str] = []
+    not_measurements: list[str] = []
     warnings: list[Caveat] = list(notes)
 
     for name in frame.columns:
         series = frame[name]
+        # A date is not a measurement however it converts: to_numeric turns it
+        # into epoch ticks (the unit depends on the pandas version), and True/
+        # False into 0/1 (API-7). Named separately from text so the reason is
+        # the right one.
+        if _is_date_or_flag(series):
+            ignored.append(str(name))
+            not_measurements.append(str(name))
+            continue
+        # A True among text would otherwise convert to 1 and pass as a reading.
+        if series.dtype == object:
+            series = series.map(lambda v: None if isinstance(v, bool) else v)
         numeric = pd.to_numeric(series, errors="coerce")
+        # Neither is infinity: JSON writes it as null, inside a list[float]
+        # (API-5). It is a cell that holds no measurement, like a blank.
+        numeric = numeric.where(numeric.abs() != float("inf"))
         # A genuinely non-numeric column coerces entirely to NaN; ignore it.
         if numeric.notna().sum() == 0:
             ignored.append(str(name))
@@ -383,11 +492,21 @@ def extract_columns(frame: pd.DataFrame, notes: list[Caveat]) -> Extraction:
             )
         )
 
-    if ignored:
+    text_columns = [c for c in ignored if c not in not_measurements]
+    if text_columns:
         warnings.append(
             Caveat(
                 "ingest.non-numeric-columns-ignored",
-                f"Ignored non-numeric column(s): {', '.join(ignored)}.",
+                f"Ignored non-numeric column(s): {_names_text(text_columns)}.",
+            )
+        )
+    if not_measurements:
+        warnings.append(
+            Caveat(
+                "ingest.date-or-flag-columns-ignored",
+                f"Ignored date, time or True/False column(s): "
+                f"{_names_text(not_measurements)}. They are not measurements; "
+                "to analyse one, convert it to numbers first.",
             )
         )
     for col in columns:
@@ -396,7 +515,7 @@ def extract_columns(frame: pd.DataFrame, notes: list[Caveat]) -> Extraction:
                 Caveat(
                     "ingest.cells-dropped",
                     f"Column {col.name!r}: dropped {col.dropped_missing} "
-                    f"missing/non-numeric cell(s) at data row(s) "
+                    f"missing, non-numeric or non-finite cell(s) at data row(s) "
                     f"{_rows_text(col.dropped_rows)}.",
                 )
             )
