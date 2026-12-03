@@ -16,6 +16,7 @@ import csv
 import io
 import re
 from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
 from capstat_core import Caveat
@@ -317,21 +318,44 @@ def _read_csv(raw: bytes) -> tuple[pd.DataFrame, list[Caveat]]:
     return frame, notes
 
 
-def _check_sheet_extent(book: pd.ExcelFile) -> None:
-    """Refuse a first sheet whose declared extent is beyond what capstat reads.
+def _occupied_extent(sheet: Any) -> tuple[int, int]:
+    """Rows and columns up to the last cell that holds a value, streamed.
 
-    Measured from the sheet's own <dimension> element through the workbook
-    pandas already opened in openpyxl's streaming mode, i.e. before anything is
-    materialised: that is the point. A sheet that declares no extent is measured
-    by streaming it once.
+    This is the extent pandas pads its frame to: it drops trailing empty cells
+    and rows, and nothing else. The sheet is read one row at a time with its
+    declared dimension switched off, as pandas reads it, so a far-right cell
+    costs one wide row here, never a wide frame.
     """
-    name = book.sheet_names[0]
+    sheet.reset_dimensions()
+    rows = cols = 0
+    for number, row in enumerate(sheet.iter_rows(values_only=True), start=1):
+        width = len(row)
+        while width and row[width - 1] in (None, ""):
+            width -= 1
+        if width:
+            rows, cols = number, max(cols, width)
+    return rows, cols
+
+
+def _check_sheet_extent(book: pd.ExcelFile) -> None:
+    """Refuse a first sheet whose extent is beyond what capstat reads.
+
+    Both measurements go through the workbook pandas already opened in
+    openpyxl's streaming mode, i.e. before anything is materialised: that is
+    the point. The sheet's own <dimension> element refuses an oversized sheet
+    without reading it. Whoever wrote the file wrote that element, though, and a
+    16 KB workbook declaring A1:A1501 with a cell in column XFD became a
+    1500 x 16384 frame (787 MB). So the occupied extent is measured by streaming
+    the sheet once as well, and either one over the budget refuses the sheet.
+    """
+    name = str(book.sheet_names[0])
     sheet = book.book[name]
-    if sheet.max_row is None or sheet.max_column is None:
-        shape = [len(row) for row in sheet.iter_rows(values_only=True)]
-        rows, cols = len(shape), max(shape, default=0)
-    else:
-        rows, cols = sheet.max_row, sheet.max_column
+    if sheet.max_row is not None and sheet.max_column is not None:
+        _refuse_beyond_budget(name, sheet.max_row, sheet.max_column)
+    _refuse_beyond_budget(name, *_occupied_extent(sheet))
+
+
+def _refuse_beyond_budget(name: str, rows: int, cols: int) -> None:
     if cols > MAX_COLUMNS or rows * cols > MAX_CELLS:
         raise ValueError(
             f"The sheet {name!r} spans {cols} columns and {rows} rows, more than "

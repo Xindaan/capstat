@@ -893,6 +893,55 @@ def test_a_workbook_with_a_stray_far_right_cell_is_refused_before_it_is_read(
     assert "stray cell" in detail
 
 
+@pytest.mark.parametrize("declared", [None, b"A1:A1501"])
+def test_a_stray_far_right_cell_is_refused_whatever_the_sheet_declares(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, declared: bytes | None
+) -> None:
+    """The <dimension> element is the writer's word, not a measurement: a 16 KB
+    workbook declaring A1:A1501 with a cell in column XFD parsed to a
+    1500 x 16384 frame and a 787 MB process. A file that lies is refused with
+    the same message as the honest one, before pandas reads it."""
+    import re
+    import zipfile
+
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        pd.DataFrame({"m": [float(r) for r in range(1, 1501)]}).to_excel(
+            writer, sheet_name="Daten", index=False
+        )
+        writer.sheets["Daten"]["XFD1"] = "stray"
+    workbook = buffer.getvalue()
+    if declared is not None:
+        lying = io.BytesIO()
+        with (
+            zipfile.ZipFile(io.BytesIO(workbook)) as zin,
+            zipfile.ZipFile(lying, "w") as zout,
+        ):
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == "xl/worksheets/sheet1.xml":
+                    data, count = re.subn(
+                        rb'<dimension ref="[^"]*" ?/>',
+                        b'<dimension ref="' + declared + b'"/>',
+                        data,
+                    )
+                    assert count == 1
+                zout.writestr(item, data)
+        workbook = lying.getvalue()
+
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the sheet was materialised")
+
+    monkeypatch.setattr("capstat_api.tabular.pd.ExcelFile.parse", never)
+
+    resp = client.post("/ingest", files={"file": ("w.xlsx", workbook, "application/x")})
+    assert resp.status_code == 422
+    assert (
+        "The sheet 'Daten' spans 16384 columns and 1501 rows, more than capstat "
+        "reads (1000 columns, 5000000 cells)." in resp.json()["detail"]
+    )
+
+
 def test_a_sheet_over_the_cell_budget_is_refused_by_its_size(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -996,6 +1045,21 @@ def test_an_empty_workbook_that_declares_no_extent_is_not_a_crash(
     body = _xlsx_post(client, _without_dimension(buffer.getvalue()))
     assert body["columns"] == []
     assert "ingest.no-numeric-columns" in _codes(body)
+
+
+def test_a_formatted_but_empty_far_cell_does_not_count_as_extent(
+    client: TestClient,
+) -> None:
+    """The measured extent is what pandas pads to, and pandas drops trailing
+    empty cells and rows: a formatted, empty XFD1 or XFD9 widens no frame, so it
+    refuses no sheet."""
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        pd.DataFrame({"m": [1.0, 2.0, 3.0]}).to_excel(writer, index=False)
+        writer.sheets["Sheet1"]["XFD1"].number_format = "0.00"
+        writer.sheets["Sheet1"]["XFD9"].number_format = "0.00"
+    body = _xlsx_post(client, _without_dimension(buffer.getvalue()))
+    assert _values(body) == {"m": [1.0, 2.0, 3.0]}
 
 
 @pytest.mark.parametrize("columns", [3, 4])
