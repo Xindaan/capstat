@@ -6,11 +6,52 @@ Not part of the public API.
 from __future__ import annotations
 
 import math
+import operator
 
 import numpy as np
 import numpy.typing as npt
 
-__all__ = ["ZERO_SPREAD_RELATIVE", "as_sample", "check_scalar", "is_zero_spread"]
+__all__ = [
+    "ZERO_SPREAD_RELATIVE",
+    "as_sample",
+    "check_count",
+    "check_scalar",
+    "is_zero_spread",
+]
+
+
+def check_count(name: str, value: int, *, minimum: int | None = None) -> int:
+    """Validate one whole-number parameter: an integer, optionally ``>= minimum``.
+
+    A count -- a sample size, an acceptance number, a lot size, a threshold
+    of lots -- has the same hole as a scalar: ``n < 1`` is False for NaN, and
+    5.5 or ``True`` pass it too. ``SamplingPlan(5.5, 1)`` used to construct and
+    evaluate to NaN risks, and ``Ac = 1.5`` was silently judged as ``Ac = 1``.
+    So the type is checked first, with :func:`operator.index`: it accepts
+    Python and numpy integers and refuses floats (even ``50.0``), strings and
+    NaN. ``bool`` is refused explicitly, because it is an ``int`` subclass and
+    ``True`` is not a sample size anyone meant.
+
+    Returns
+    -------
+    int
+        ``value`` as a plain Python ``int``, so numpy integers do not leak into
+        frozen result objects.
+
+    Raises
+    ------
+    ValueError
+        ``"<name> must be an integer, got 5.5"``, ``"<name> must be >= 1, got 0"``.
+    """
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    try:
+        count = operator.index(value)
+    except TypeError:
+        raise ValueError(f"{name} must be an integer, got {value!r}") from None
+    if minimum is not None and count < minimum:
+        raise ValueError(f"{name} must be >= {minimum}, got {count}")
+    return count
 
 
 def check_scalar(

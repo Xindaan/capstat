@@ -69,6 +69,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import optimize, stats
 
+from capstat_core._validation import check_count
 from capstat_core.caveats import Caveat
 
 __all__ = [
@@ -124,11 +125,20 @@ class SamplingPlan:
     lot_size: int | None = None
 
     def __post_init__(self) -> None:
-        if self.sample_size < 1:
-            raise ValueError(f"sample_size must be >= 1, got {self.sample_size}")
-        if self.acceptance_number < 0:
-            raise ValueError(
-                f"acceptance_number must be >= 0, got {self.acceptance_number}"
+        # Whole numbers first: every range guard below is False for NaN, and a
+        # 5.5-item sample evaluated to NaN risks (SAMP-12). Stored back as plain
+        # ints so numpy integers do not leak into reports.
+        object.__setattr__(
+            self, "sample_size", check_count("sample_size", self.sample_size, minimum=1)
+        )
+        object.__setattr__(
+            self,
+            "acceptance_number",
+            check_count("acceptance_number", self.acceptance_number, minimum=0),
+        )
+        if self.lot_size is not None:
+            object.__setattr__(
+                self, "lot_size", check_count("lot_size", self.lot_size, minimum=1)
             )
         if self.acceptance_number > self.sample_size:
             raise ValueError(
@@ -149,8 +159,7 @@ class SamplingPlan:
 
     def accepts(self, defectives: int) -> bool:
         """The decision itself: accept exactly when ``defectives <= Ac``."""
-        if defectives < 0:
-            raise ValueError(f"defectives must be >= 0, got {defectives}")
+        defectives = check_count("defectives", defectives, minimum=0)
         if defectives > self.sample_size:
             raise ValueError(
                 f"defectives ({defectives}) cannot exceed the sample size "
@@ -591,6 +600,12 @@ def design_single_sampling_plan(
     """
     aql = _check_fraction(aql, "aql")
     ltpd = _check_fraction(ltpd, "ltpd")
+    if lot_size is not None:
+        lot_size = check_count("lot_size", lot_size, minimum=1)
+    max_acceptance_number = check_count(
+        "max_acceptance_number", max_acceptance_number, minimum=0
+    )
+    max_sample_size = check_count("max_sample_size", max_sample_size, minimum=1)
     if not 0.0 < producer_risk < 1.0:
         raise ValueError(f"producer_risk must be in (0, 1), got {producer_risk}")
     if not 0.0 < consumer_risk < 1.0:

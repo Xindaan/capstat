@@ -827,6 +827,68 @@ def test_plan_rejects_impossible_parameters() -> None:
         SamplingPlan(50, 1, lot_size=20)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("sample_size", 5.5),
+        ("sample_size", float("nan")),
+        ("sample_size", True),
+        ("sample_size", 50.0),
+        ("sample_size", "50"),
+        ("acceptance_number", 1.5),
+        ("acceptance_number", float("nan")),
+        ("acceptance_number", False),
+        ("lot_size", 100.5),
+        ("lot_size", float("inf")),
+        ("lot_size", True),
+    ],
+)
+def test_plan_counts_must_be_integers(field: str, value: object) -> None:
+    """SAMP-12: the range guards used ``<``, which NaN, 5.5 and True all pass.
+
+    SamplingPlan(5.5, 1) gave NaN risks; Ac=1.5 was silently evaluated as Ac=1;
+    lot_size=100.5 failed far away with a fraction-defective message.
+    """
+    fields: dict[str, object] = {
+        "sample_size": 50,
+        "acceptance_number": 1,
+        "lot_size": 200,
+    }
+    fields[field] = value
+    with pytest.raises(ValueError, match=f"^{field} must be an integer"):
+        SamplingPlan(**fields)  # type: ignore[arg-type]
+
+
+def test_plan_counts_accept_numpy_integers_and_store_python_ints() -> None:
+    plan = SamplingPlan(np.int64(50), np.int32(1), lot_size=np.int64(200))  # type: ignore[arg-type]
+    assert plan == SamplingPlan(50, 1, lot_size=200)
+    assert type(plan.sample_size) is int
+    assert type(plan.acceptance_number) is int
+    assert type(plan.lot_size) is int
+
+
+def test_defective_count_must_be_an_integer() -> None:
+    plan = SamplingPlan(10, 1)
+    with pytest.raises(ValueError, match=r"^defectives must be an integer"):
+        plan.accepts(1.5)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=r"^defectives must be an integer"):
+        inspect_lot(plan, True)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"lot_size": 1000.5},
+        {"max_acceptance_number": 2.5},
+        {"max_sample_size": float("nan")},
+    ],
+)
+def test_design_counts_must_be_integers(kwargs: dict[str, object]) -> None:
+    name = next(iter(kwargs))
+    with pytest.raises(ValueError, match=f"^{name} must be an integer"):
+        design_single_sampling_plan(0.01, 0.06, **kwargs)  # type: ignore[arg-type]
+
+
 def test_defective_counts_outside_the_sample_are_rejected() -> None:
     plan = SamplingPlan(10, 1)
     with pytest.raises(ValueError, match="defectives must be >= 0"):

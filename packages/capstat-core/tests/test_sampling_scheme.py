@@ -307,6 +307,24 @@ def test_impossible_rule_combinations_are_rejected() -> None:
         SwitchingRules(reduce_at_switching_score=0)
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "tighten_on_non_acceptable",
+        "within_consecutive_lots",
+        "relax_after_consecutive_acceptable",
+        "discontinue_on_non_accepted",
+        "reduce_at_switching_score",
+    ],
+)
+@pytest.mark.parametrize("value", [float("nan"), 2.5, True])
+def test_rule_thresholds_must_be_integers(field: str, value: object) -> None:
+    """Same class as SAMP-12: ``nan < 1`` is False, so NaN passed every guard
+    and a NaN threshold could never be reached."""
+    with pytest.raises(ValueError, match=f"^{field} must be an integer"):
+        SwitchingRules(**{field: value})  # type: ignore[arg-type]
+
+
 def test_a_series_cannot_start_discontinued() -> None:
     with pytest.raises(ValueError, match="cannot start discontinued"):
         apply_switching_rules([A], start="discontinued")

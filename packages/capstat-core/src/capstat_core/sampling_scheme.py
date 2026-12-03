@@ -49,6 +49,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from capstat_core._validation import check_count
 from capstat_core.caveats import Caveat
 
 __all__ = [
@@ -108,6 +109,15 @@ class SwitchingRules:
     reduce_at_switching_score: int = 30
 
     def __post_init__(self) -> None:
+        # Type first (T-0121): NaN, 2.5 and True passed the old ``< 1`` checks.
+        for name in (
+            "tighten_on_non_acceptable",
+            "within_consecutive_lots",
+            "relax_after_consecutive_acceptable",
+            "discontinue_on_non_accepted",
+            "reduce_at_switching_score",
+        ):
+            object.__setattr__(self, name, check_count(name, getattr(self, name)))
         if self.tighten_on_non_acceptable < 1:
             raise ValueError("tighten_on_non_acceptable must be >= 1")
         if self.within_consecutive_lots < self.tighten_on_non_acceptable:
