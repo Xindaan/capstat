@@ -52,8 +52,10 @@ byte-verified release.
 
 ## Next actions
 
-1. **T-0121 / T-0110** -- review and gate the saved agent patches
-   (`~/src/.worktrees/_sicherung-20261124/capstat/`, both apply cleanly).
+1. **T-0121 / T-0110** -- gated on own branches, awaiting the maintainer's
+   merge: `gate/t0121-sampling` (`2ed901e`) and `gate/t0110-ingest`
+   (`4302487`, `d1ab5a6`). Not pushed, not merged. T-0122
+   (U+202F) filed from the gate.
 2. **T-0081** -- after the merge, check T-0106 is in the release PR's
    changelog; then add the CI parser check (diagnosis done 2026-11-04).
 3. **T-0101 / T-0107** -- the next review items (T-0103/T-0104 are decided).

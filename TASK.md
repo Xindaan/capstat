@@ -134,6 +134,11 @@
   PR #56, with the same class in `yAxisExtent`.
 
 - T-0110 **Ingest robustness beyond T-0095.** API-16: locale handling is
+  **Status 2026-12-03:** done on branch `gate/t0110-ingest` (`4302487` +
+  `d1ab5a6`: occupied sheet extent measured, a forged `<dimension>` no
+  longer reaches pandas -- 16 KB file 749 MB -> 156 MB; README
+  troubleshooting), 1001 tests, coverage 100 %, not merged. Cost: every xlsx
+  is read once more (1.35 s of 5.04 s at 100,000 x 5).
   CSV-only and all-or-nothing. API-7: xlsx date and boolean columns arrive as
   measurement columns. API-5: `inf` cells come back as JSON null inside a
   `list[float]`. API-4 (narrowed): a small xlsx with one stray far-right cell
@@ -148,6 +153,8 @@
   through the gates; review before use.
 
 - T-0121 (2026-11-24) **Whole-number parameters in acceptance sampling
+  **Status 2026-12-03:** done on branch `gate/t0121-sampling` (`2ed901e`,
+  SwitchingRules included, 990 tests, coverage 100 %), not merged.
   (SAMP-12).** Left open by T-0105: `SamplingPlan(5.5, 1)` evaluates to NaN
   risks, `Ac = 1.5` is judged as `Ac = 1`, and NaN passes every `<` guard in
   `SamplingPlan`, `design_single_sampling_plan` and `SwitchingRules`.
@@ -159,6 +166,13 @@
   including a `SwitchingRules` test whose production change is not in the
   patch. `git apply --check` against main 3d889be: clean. Acceptance: all
   count parameters refuse non-integers with a ValueError; gates green.
+
+- T-0122 (2026-12-03) **Narrow no-break space (U+202F) as a thousands
+  separator in ingest.** French exports write `1 234,5` with U+202F; the
+  decimal-comma parser (`apps/api/src/capstat_api/tabular.py`, separator set
+  ~l. 38 on branch `gate/t0110-ingest`) knows space and U+00A0 only, so such a
+  column is ignored -- with a warning, not silently. Found in the T-0110 gate.
+  Acceptance: U+202F accepted like U+00A0, test with negative probe.
 
 - T-0111 **Test-suite strength: what the mutants found.** Kill rate 66 % of
   509 mutants (71 % without equivalents). High: TQ-1 / CHART-10 (R, S and MR
