@@ -687,6 +687,25 @@ The client's API base URL is set at build time via `NEXT_PUBLIC_API_URL`
   header. Refused with a named reason (422, exit 2): a data row with more fields
   than the header, and a header-less file of rows like `9,71`, which could be
   one column of decimals or two of integers. Add a header row to either.
+- **Placeholders, decimal commas in XLSX, and cells that are not readings** —
+  `n.a.`, `n.a`, `k.a.`, `-` and `--` are missing cells, dropped and counted
+  like a blank (`ingest.cells-dropped`); they no longer turn a German column
+  into text. The decimal-comma repair runs on XLSX text cells as it does on a
+  CSV, and reads a sign, an exponent and dot, space or no-break-space
+  thousands (`-1.234,5e3`, `1 234,56`); values like `1,234` add a
+  thousands-separator question to `ingest.decimal-comma-detected`. Date, time
+  and True/False columns are not measurements: they are ignored and named
+  (`ingest.date-or-flag-columns-ignored`) instead of arriving as epoch ticks or
+  0/1. `inf`, `-inf`, `Infinity` and `1e999` cells are dropped and counted
+  (`ingest.cells-dropped`), because JSON can only carry them as `null`. Long
+  lists of ignored column names are cut to 20 with "and N more".
+- **Size limits on a table** — a CSV header with more than 1,000 fields, and a
+  first XLSX sheet with more than 1,000 columns or 5,000,000 cells, are refused
+  with a named reason (422, exit 2) before the table is built. For XLSX both the
+  extent the sheet declares and the extent its cells actually occupy count, so
+  a file that understates its size is refused like an honest one. A stray cell
+  far to the right is the usual cause: delete the unused columns and rows, save,
+  and upload again.
 - **A blank cell and subgroups** — a subgroup is a block of `n` consecutive
   file *rows*, in the web app and in `capstat capability|chart --subgroup-size`
   alike. A blank or non-numeric cell does not move later boundaries: the block
