@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.6](https://github.com/Xindaan/capstat/compare/v0.4.5...v0.4.6) (2026-12-04)
+
+
+### Bug fixes
+
+* **core:** whole-number parameters in acceptance sampling and switching rules (T-0121) ([#58](https://github.com/Xindaan/capstat/issues/58)) ([187b8c5](https://github.com/Xindaan/capstat/commit/187b8c532ecdcc7be4a0b8d19a52f60352475e03))
+* **ingest:** robust placeholders, inf/date cells and measured xlsx size cap (T-0110) ([#59](https://github.com/Xindaan/capstat/issues/59)) ([2b1bf6a](https://github.com/Xindaan/capstat/commit/2b1bf6abae912809c77021fb83722b9805f50506))
+
 ## [0.4.5](https://github.com/Xindaan/capstat/compare/v0.4.4...v0.4.5) (2026-11-24)
 
 
