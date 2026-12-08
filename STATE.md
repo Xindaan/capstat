@@ -1,6 +1,6 @@
 # STATE.md — capstat
 
-Date: 2026-11-24
+Date: 2026-12-08
 
 ## Goal
 
@@ -30,6 +30,8 @@ byte-verified release.
   T-0104, T-0107..T-0115; T-0103/T-0104/T-0108 decided 2026-10-07.
 - **Release path field-proven** (T-0093, T-0047): publish run 45482570315
   (v0.4.5) went green after `install attempt 1 failed ... retrying`.
+- **T-0121 and T-0110 on main** (PRs #58, #59, 2026-12-04); re-checked
+  2026-12-08: pytest 1032/1032, ruff, mypy --strict green.
 - Steering-file commits are `chore` (T-0094); an open release PR is normal.
 
 ## Live risks / pitfalls
@@ -52,12 +54,9 @@ byte-verified release.
 
 ## Next actions
 
-1. **T-0121 / T-0110** -- gated on own branches, awaiting the maintainer's
-   merge: `gate/t0121-sampling` (`2ed901e`) and `gate/t0110-ingest`
-   (`4302487`, `d1ab5a6`). Not pushed, not merged. T-0122
-   (U+202F) filed from the gate.
-2. **T-0081** -- after the merge, check T-0106 is in the release PR's
-   changelog; then add the CI parser check (diagnosis done 2026-11-04).
+1. **T-0081** -- check T-0106 is in the release PR's changelog; then add the
+   CI parser check (diagnosis done 2026-11-04).
+2. **T-0122** -- U+202F as thousands separator in ingest (from the T-0110 gate).
 3. **T-0101 / T-0107** -- the next review items (T-0103/T-0104 are decided).
 
 ## Dates
@@ -66,6 +65,8 @@ none
 
 ## Last done
 
+- 2026-12-04: **T-0121** whole-number sampling parameters (#58) and **T-0110**
+  ingest robustness (#59) merged.
 - 2026-11-24: **v0.4.5 on PyPI** (review fixes of 2026-10-01; uv.lock stamped
   on the release PR, CI green, publish verified 19/19 against the tag).
 - 2026-11-24: **Dirty agent worktrees saved as patches** (T-0101, T-0110,
@@ -74,8 +75,6 @@ none
   virtualenv 21.14.13, filelock 4.2.1).
 - 2026-11-04: **Agent work of 2026-10-21 integrated** (T-0095..T-0100, T-0102,
   T-0105, T-0106) plus the `is_zero_deviation` overflow fix.
-- 2026-11-04: **Done entries before 2026-10-01 archived** to
-  `docs/task_done_bis_2026-Q3.md` (verbatim, cmp-checked).
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)

@@ -133,44 +133,12 @@
   means. WEB-2 (histogram crash above ~120k values) fixed 2026-11-04 on
   PR #56, with the same class in `yAxisExtent`.
 
-- T-0110 **Ingest robustness beyond T-0095.** API-16: locale handling is
-  **Status 2026-12-03:** done on branch `gate/t0110-ingest` (`4302487` +
-  `d1ab5a6`: occupied sheet extent measured, a forged `<dimension>` no
-  longer reaches pandas -- 16 KB file 749 MB -> 156 MB; README
-  troubleshooting), 1001 tests, coverage 100 %, not merged. Cost: every xlsx
-  is read once more (1.35 s of 5.04 s at 100,000 x 5).
-  CSV-only and all-or-nothing. API-7: xlsx date and boolean columns arrive as
-  measurement columns. API-5: `inf` cells come back as JSON null inside a
-  `list[float]`. API-4 (narrowed): a small xlsx with one stray far-right cell
-  needs gigabytes of RAM.
-  Unfinished agent work for this exists (2026-10-21, never committed):
-  `~/src/.worktrees/_sicherung-20261124/capstat/impl-ingest_agent-acf0da0dcc7da2790_base-708b52d.patch`
-  (`tabular.py` + `test_ingest.py`, +528 -20): placeholders such as "n.a." and
-  "-" as missing cells, decimal commas with space separators and exponents and
-  in xlsx too, a caveat for US-thousands lookalikes ("1,234"), a 1,000-column /
-  5M-cell cap checked before the sheet is materialised, date/flag column
-  detection. `git apply --check` against main 3d889be: clean. Not yet run
-  through the gates; review before use.
 
-- T-0121 (2026-11-24) **Whole-number parameters in acceptance sampling
-  **Status 2026-12-03:** done on branch `gate/t0121-sampling` (`2ed901e`,
-  SwitchingRules included, 990 tests, coverage 100 %), not merged.
-  (SAMP-12).** Left open by T-0105: `SamplingPlan(5.5, 1)` evaluates to NaN
-  risks, `Ac = 1.5` is judged as `Ac = 1`, and NaN passes every `<` guard in
-  `SamplingPlan`, `design_single_sampling_plan` and `SwitchingRules`.
-  Unfinished agent work exists (2026-10-21, never committed):
-  `~/src/.worktrees/_sicherung-20261124/capstat/impl-sampling_agent-ade2915e78c774d2a_base-1ca99bf.patch`
-  (+144 -8): a `check_count` helper in `_validation.py` (via
-  `operator.index`, bool refused, numpy ints stored as `int`), wired into
-  `SamplingPlan`, `accepts` and `design_single_sampling_plan`, plus tests --
-  including a `SwitchingRules` test whose production change is not in the
-  patch. `git apply --check` against main 3d889be: clean. Acceptance: all
-  count parameters refuse non-integers with a ValueError; gates green.
 
 - T-0122 (2026-12-03) **Narrow no-break space (U+202F) as a thousands
   separator in ingest.** French exports write `1 234,5` with U+202F; the
   decimal-comma parser (`apps/api/src/capstat_api/tabular.py`, separator set
-  ~l. 38 on branch `gate/t0110-ingest`) knows space and U+00A0 only, so such a
+  ~l. 40 and ~l. 219 on main) knows space and U+00A0 only, so such a
   column is ignored -- with a warning, not silently. Found in the T-0110 gate.
   Acceptance: U+202F accepted like U+00A0, test with negative probe.
 
@@ -714,6 +682,48 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0121 (2026-12-04) **Whole-number parameters in acceptance sampling
+  and switching rules (SAMP-12).** Merged to main by the maintainer as PR #58
+  (`187b8c5`, squash of `gate/t0121-sampling` `2ed901e`, tree identical).
+  Re-checked 2026-12-08 on main: pytest 1032/1032, ruff, ruff format,
+  mypy --strict green. Original entry:
+  > **Status 2026-12-03:** done on branch `gate/t0121-sampling` (`2ed901e`,
+  > SwitchingRules included, 990 tests, coverage 100 %), not merged.
+  > (SAMP-12).** Left open by T-0105: `SamplingPlan(5.5, 1)` evaluates to NaN
+  > risks, `Ac = 1.5` is judged as `Ac = 1`, and NaN passes every `<` guard in
+  > `SamplingPlan`, `design_single_sampling_plan` and `SwitchingRules`.
+  > Unfinished agent work exists (2026-10-21, never committed):
+  > `~/src/.worktrees/_sicherung-20261124/capstat/impl-sampling_agent-ade2915e78c774d2a_base-1ca99bf.patch`
+  > (+144 -8): a `check_count` helper in `_validation.py` (via
+  > `operator.index`, bool refused, numpy ints stored as `int`), wired into
+  > `SamplingPlan`, `accepts` and `design_single_sampling_plan`, plus tests --
+  > including a `SwitchingRules` test whose production change is not in the
+  > patch. `git apply --check` against main 3d889be: clean. Acceptance: all
+  > count parameters refuse non-integers with a ValueError; gates green.
+
+- T-0110 (2026-12-04) **Ingest robustness beyond T-0095.** Merged to main
+  by the maintainer as PR #59 (`2b1bf6a`, squash of `gate/t0110-ingest`
+  `4302487` + `d1ab5a6`, tree identical). Re-checked 2026-12-08 on main:
+  pytest 1032/1032, ruff, ruff format, mypy --strict green. Follow-up:
+  T-0122. Original entry:
+  > **Status 2026-12-03:** done on branch `gate/t0110-ingest` (`4302487` +
+  > `d1ab5a6`: occupied sheet extent measured, a forged `<dimension>` no
+  > longer reaches pandas -- 16 KB file 749 MB -> 156 MB; README
+  > troubleshooting), 1001 tests, coverage 100 %, not merged. Cost: every xlsx
+  > is read once more (1.35 s of 5.04 s at 100,000 x 5).
+  > CSV-only and all-or-nothing. API-7: xlsx date and boolean columns arrive as
+  > measurement columns. API-5: `inf` cells come back as JSON null inside a
+  > `list[float]`. API-4 (narrowed): a small xlsx with one stray far-right cell
+  > needs gigabytes of RAM.
+  > Unfinished agent work for this exists (2026-10-21, never committed):
+  > `~/src/.worktrees/_sicherung-20261124/capstat/impl-ingest_agent-acf0da0dcc7da2790_base-708b52d.patch`
+  > (`tabular.py` + `test_ingest.py`, +528 -20): placeholders such as "n.a." and
+  > "-" as missing cells, decimal commas with space separators and exponents and
+  > in xlsx too, a caveat for US-thousands lookalikes ("1,234"), a 1,000-column /
+  > 5M-cell cap checked before the sheet is materialised, date/flag column
+  > detection. `git apply --check` against main 3d889be: clean. Not yet run
+  > through the gates; review before use.
 
 - T-0119 (2026-11-05) **The ten open Dependabot alerts are closed; lock and
   version change only.** Each package raised to its smallest patched release:
