@@ -11,7 +11,7 @@ Next.js frontend as a professional MIT open-source project. Released: v0.4.5
 (0.4.5: 19/19 files, `scripts/verify_pypi_release.py`). v0.4.0 and v0.4.4
 stay tagged and unpublished (docs-only); `publish` is manual.
 
-Success criterion -- Proposal, not yet confirmed by Andre: every number and
+Success criterion -- Proposal, not yet confirmed by the maintainer: every number and
 verdict the app prints is either right or carries a warning, shown by
 reference-data tests (100 % coverage, mutants killed) and a published
 byte-verified release.
@@ -45,7 +45,7 @@ byte-verified release.
   typescript-eslint allows minimatch 11 (T-0120). npm audit still flags
   dev-only zod (T-0120). Update PRs #47, #48, #50-#52 open.
 
-## With Andre
+## With the maintainer
 
 - **T-0116** Dependabot: merge or close the open update PRs (#54/#55 are
   superseded by T-0119).

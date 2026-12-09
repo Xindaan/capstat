@@ -23,4 +23,4 @@ Additional notes for Claude Code sessions:
   agentic implementation blocks (M1 and later). Single `ultrathink`
   turns for the two riskiest spots: Gage R&R variance components
   (incl. negative-variance handling) and non-normal capability design.
-- Project memory: `~/.claude/projects/-Users-Andre-src-capstat/memory/`.
+- Project memory: `~/.claude/projects/-Users-<user>-src-capstat/memory/` (`<user>` = local account name).
