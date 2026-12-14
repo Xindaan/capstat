@@ -90,6 +90,19 @@ input[aria-invalid="true"] {
     appearance: none;
   }
 
+  /* ...and all of their value prints. A textarea's height is its rows and an
+     input's width its box, so 60 readings printed as three lines and a
+     linearity row was cut mid-number (WEB-13). Sized to the content instead;
+     a textarea wraps, an input grows to its text. */
+  textarea,
+  input[type="text"],
+  input:not([type]) {
+    field-sizing: content !important;
+    overflow: visible !important;
+    max-width: none !important;
+    min-height: 0 !important;
+  }
+
   main {
     max-width: none !important;
     padding: 0 !important;

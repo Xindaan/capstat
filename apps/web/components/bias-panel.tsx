@@ -113,7 +113,7 @@ export function BiasPanel({
         </button>
         <ReadingsNote read={list} />
         {!valid && (list.ok || list.empty) && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             Need at least two numeric readings and a numeric reference.
           </span>
         )}

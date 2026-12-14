@@ -218,7 +218,7 @@ test("the card colours follow the verdict the API states, not a local threshold"
 
   const grr = page.getByText("% Study Var (GRR)").locator("..");
   await expect(grr.locator(".text-red-600")).toBeVisible();
-  await expect(grr.locator(".text-emerald-600")).toHaveCount(0);
+  await expect(grr.locator(".text-emerald-700")).toHaveCount(0);
 
   const ndc = page.getByText("ndc", { exact: true }).locator("..");
   await expect(ndc.locator(".text-red-600")).toBeVisible();
@@ -277,7 +277,7 @@ test("a gage with nothing to judge is not painted green", async ({ page }) => {
   await page.getByRole("button", { name: "Compute" }).click();
 
   const ndc = page.getByText("ndc", { exact: true }).locator("..");
-  await expect(ndc.locator(".text-emerald-600")).toHaveCount(0);
+  await expect(ndc.locator(".text-emerald-700")).toHaveCount(0);
   await expect(ndc.locator(".text-red-600")).toHaveCount(0);
   // The value reads as absent rather than as a verdict. (Both the label and
   // the value carry text-muted, hence the count rather than a visibility

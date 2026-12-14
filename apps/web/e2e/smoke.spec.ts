@@ -464,7 +464,7 @@ test("the capability colouring follows the requirement you state, not 1.33", asy
   // Default requirement 1.33: the index meets it.
   const required = page.getByLabel("Required Cpk");
   await expect(required).toHaveValue("1.33");
-  await expect(cpk.locator(".text-emerald-600")).toHaveCount(1);
+  await expect(cpk.locator(".text-emerald-700")).toHaveCount(1);
   await expect(
     page.getByText(/Coloured against a required index of 1.33/),
   ).toBeVisible();
@@ -472,8 +472,8 @@ test("the capability colouring follows the requirement you state, not 1.33", asy
   // Raise the requirement and the same number is no longer green. Nothing was
   // recomputed -- the threshold never reaches the API.
   await required.fill("1.67");
-  await expect(cpk.locator(".text-emerald-600")).toHaveCount(0);
-  await expect(cpk.locator(".text-amber-600")).toHaveCount(1);
+  await expect(cpk.locator(".text-emerald-700")).toHaveCount(0);
+  await expect(cpk.locator(".text-amber-700")).toHaveCount(1);
   await expect(
     page.getByText(/Coloured against a required index of 1.67/),
   ).toBeVisible();
@@ -481,8 +481,8 @@ test("the capability colouring follows the requirement you state, not 1.33", asy
   // A requirement that cannot be read colours nothing, rather than falling
   // back to a threshold nobody asked for.
   await required.fill("");
-  await expect(cpk.locator(".text-emerald-600")).toHaveCount(0);
-  await expect(cpk.locator(".text-amber-600")).toHaveCount(0);
+  await expect(cpk.locator(".text-emerald-700")).toHaveCount(0);
+  await expect(cpk.locator(".text-amber-700")).toHaveCount(0);
   await expect(page.getByText(/No required index is set/)).toBeVisible();
 });
 

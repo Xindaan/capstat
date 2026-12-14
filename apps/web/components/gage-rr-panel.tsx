@@ -88,9 +88,9 @@ function fmt(value: number | null | undefined, digits = 4): string {
 function verdictTone(verdict: GageRRVerdict | null): string {
   switch (verdict) {
     case "good":
-      return "text-emerald-600 dark:text-emerald-400";
+      return "text-emerald-700 dark:text-emerald-400";
     case "marginal":
-      return "text-amber-600 dark:text-amber-400";
+      return "text-amber-700 dark:text-amber-400";
     case "unacceptable":
       return "text-red-600 dark:text-red-400";
     default:
@@ -102,7 +102,7 @@ function verdictTone(verdict: GageRRVerdict | null): string {
 function adequacyTone(adequate: boolean | null): string {
   if (adequate == null) return "text-muted";
   return adequate
-    ? "text-emerald-600 dark:text-emerald-400"
+    ? "text-emerald-700 dark:text-emerald-400"
     : "text-red-600 dark:text-red-400";
 }
 
@@ -329,7 +329,7 @@ export function GageRRPanel({
 
       <DataGrid grid={grid} onCell={setCell} onBlock={pasteBlock} />
       {pasteNote && (
-        <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
+        <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
           {pasteNote}
         </p>
       )}
@@ -344,7 +344,7 @@ export function GageRRPanel({
           {status.kind === "computing" ? "Computing…" : "Compute Gage R&R"}
         </button>
         {parsed == null && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             Every cell must be a number.
           </span>
         )}
@@ -435,7 +435,7 @@ function DimField({
         className="h-10 w-20 rounded-lg border border-foreground/20 bg-transparent px-3 text-sm tabular-nums focus:border-foreground/50 focus:outline-none"
       />
       {!valid && (
-        <span className="text-[11px] text-amber-600 dark:text-amber-400">
+        <span className="text-[11px] text-amber-700 dark:text-amber-400">
           {min}–{MAX_DIMENSION}
         </span>
       )}

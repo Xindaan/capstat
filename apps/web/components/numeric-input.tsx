@@ -85,7 +85,7 @@ export function NumericInput({
         <span
           id={messageId}
           role="note"
-          className="max-w-56 text-[11px] leading-snug text-amber-600 dark:text-amber-400"
+          className="max-w-56 text-[11px] leading-snug text-amber-700 dark:text-amber-400"
         >
           {problem}
         </span>
@@ -115,7 +115,7 @@ export function ReadingsNote({ read }: { read: Read<NumberList> }) {
   return (
     <span
       role="note"
-      className="max-w-xl text-xs text-amber-600 dark:text-amber-400"
+      className="max-w-xl text-xs text-amber-700 dark:text-amber-400"
     >
       {read.reason}
     </span>

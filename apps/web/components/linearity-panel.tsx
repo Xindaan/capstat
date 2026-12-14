@@ -188,7 +188,7 @@ export function LinearityPanel({
           {status.kind === "computing" ? "Computing…" : "Compute linearity"}
         </button>
         {!valid && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             {firstProblem ??
               "Every part needs a numeric reference and numeric readings."}
           </span>

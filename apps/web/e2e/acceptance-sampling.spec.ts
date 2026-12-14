@@ -105,6 +105,10 @@ test("acceptance sampling: design the pre-filled plan and show the risks", async
   // these two are the result cards, which is what the click produced.
   await expect(page.getByText("Producer risk", { exact: true })).toBeVisible();
   await expect(page.getByText("Consumer risk", { exact: true })).toBeVisible();
+  // The risk colours are explained in words (UX-14).
+  await expect(page.getByTestId("risk-legend")).toContainText(
+    "amber up to one and a half times it",
+  );
   // The OC curve is the substance of the page, and it is an SVG. Scope the
   // locator to the panel: Next's dev overlay injects SVGs of its own.
   await expect(

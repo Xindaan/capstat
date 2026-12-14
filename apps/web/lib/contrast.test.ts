@@ -134,3 +134,51 @@ describe("no component leans on an opacity step that fails AA", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("status colours on white meet WCAG AA (UX-14)", () => {
+  // Tailwind's palette values as sRGB hex (its v3 table; v4 defines the same
+  // colours in oklch). The -600 steps were the review's finding: 3.77:1 and
+  // 3.19:1, below the 4.5:1 that small text needs. The verdict words in these
+  // colours are the result, so they are text, not decoration.
+  const WHITE = parseHex("#ffffff");
+  const PALETTE: Record<string, string> = {
+    "emerald-600": "#059669",
+    "amber-600": "#d97706",
+    "emerald-700": "#047857",
+    "amber-700": "#b45309",
+    "red-600": "#dc2626",
+  };
+
+  it("the steps in use pass and the replaced ones do not", () => {
+    const ratio = (step: string) => contrast(parseHex(PALETTE[step]), WHITE);
+    for (const step of ["emerald-700", "amber-700", "red-600"]) {
+      expect(ratio(step)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const step of ["emerald-600", "amber-600"]) {
+      expect(ratio(step)).toBeLessThan(4.5);
+    }
+  });
+
+  it("and no component paints light-mode text green or amber below -700", () => {
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const item of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, item.name);
+        if (item.isDirectory()) {
+          walk(path);
+        } else if (item.name.endsWith(".tsx")) {
+          const source = readFileSync(path, "utf8");
+          // A dark: variant is on a dark background and is not this check's.
+          for (const hit of source.matchAll(
+            /(?<!dark:)text-(emerald|amber)-(\d{2,3})\b/g,
+          )) {
+            if (Number(hit[2]) < 700) offenders.push(`${path}: ${hit[0]}`);
+          }
+        }
+      }
+    };
+    walk(join(ROOT, "components"));
+    walk(join(ROOT, "app"));
+    expect(offenders).toEqual([]);
+  });
+});

@@ -53,8 +53,8 @@ function fmt(value: number | null | undefined, digits = 3): string {
 
 /** Colour per band. The bands themselves live in lib/capability (T-0073). */
 const BAND_TONE: Record<CapabilityBand, string> = {
-  meets: "text-emerald-600 dark:text-emerald-400",
-  capable: "text-amber-600 dark:text-amber-400",
+  meets: "text-emerald-700 dark:text-emerald-400",
+  capable: "text-amber-700 dark:text-amber-400",
   incapable: "text-red-600 dark:text-red-400",
   unjudged: "text-muted",
 };
@@ -230,7 +230,7 @@ export function CapabilityDashboard({
         </button>
       </div>
       {!parsed.valid && (lsl !== "" || usl !== "" || target !== "") && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
+        <p className="text-xs text-amber-700 dark:text-amber-400">
           {parsed.l != null && parsed.u != null && parsed.l >= parsed.u
             ? "LSL must be less than USL."
             : "Enter a valid LSL or USL (numbers only)."}

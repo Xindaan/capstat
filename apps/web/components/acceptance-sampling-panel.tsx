@@ -68,8 +68,8 @@ function pct(v: number | null | undefined, d = 2): string {
 /** A risk is comfortable, borderline, or bad — never an inline conditional. */
 function riskTone(risk: number | null, allowed: number): string {
   if (risk == null || Number.isNaN(risk)) return "text-muted";
-  if (risk <= allowed) return "text-emerald-600 dark:text-emerald-400";
-  if (risk <= allowed * 1.5) return "text-amber-600 dark:text-amber-400";
+  if (risk <= allowed) return "text-emerald-700 dark:text-emerald-400";
+  if (risk <= allowed * 1.5) return "text-amber-700 dark:text-amber-400";
   return "text-red-600 dark:text-red-400";
 }
 
@@ -373,12 +373,12 @@ export function AcceptanceSamplingPanel({
           Judge this plan
         </button>
         {!levelsOrdered && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             The AQL must be a percentage below the LTPD.
           </span>
         )}
         {levelsOrdered && !risksValid && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             Both risks must be percentages above 0 and below 100.
           </span>
         )}
@@ -411,6 +411,12 @@ export function AcceptanceSamplingPanel({
               tone={riskTone(report.consumer_risk, consumerRisk ?? 0.1)}
             />
           </div>
+          {/* A colour has to say what it means, on screen and on paper
+              (UX-14); the bands are riskTone's, stated in words. */}
+          <p className="text-xs text-muted" data-testid="risk-legend">
+            Risk colours compare each risk with the one you allowed: green at or
+            below it, amber up to one and a half times it, red beyond.
+          </p>
 
           <div className="rounded-lg border border-foreground/15 p-4">
             <OcCurveChart
@@ -433,7 +439,7 @@ export function AcceptanceSamplingPanel({
               suffix=" %"
               tone={
                 report.limiting_quality > report.ltpd
-                  ? "text-amber-600 dark:text-amber-400"
+                  ? "text-amber-700 dark:text-amber-400"
                   : undefined
               }
             />
@@ -485,7 +491,7 @@ export function AcceptanceSamplingPanel({
                   className={[
                     "font-mono text-sm",
                     decision.accepted
-                      ? "text-emerald-600 dark:text-emerald-400"
+                      ? "text-emerald-700 dark:text-emerald-400"
                       : "text-red-600 dark:text-red-400",
                   ].join(" ")}
                 >

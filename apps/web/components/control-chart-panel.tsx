@@ -370,7 +370,7 @@ function BaselineFields({
           : "Leave both empty for Phase I: the limits are estimated from the data being plotted, which is what you do when establishing a chart. Fill both in once the process is known to be stable, and this chart judges new data against that history instead."}
       </p>
       {halfGiven && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
+        <p className="text-xs text-amber-700 dark:text-amber-400">
           A baseline needs both a centre and a positive sigma from the same
           period. One without the other mixes a known parameter with one
           estimated from the data under test, which is neither phase — so this
@@ -446,7 +446,7 @@ function RuleSelector({
           </span>
         )}
         {selected.length > DEFAULT_RULES.length && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             More rules means more false alarms: on in-control data the full set
             of eight signals roughly eight times as often as rule 1 alone.
           </span>

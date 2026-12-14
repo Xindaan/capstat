@@ -106,7 +106,7 @@ test("msa: the three studies compute and report", async ({ page }) => {
   // A test that found nothing is not a clean bill of health (MSA-6): neither
   // the bias nor the verdict is painted green.
   await expect(
-    page.locator('[aria-label="Bias study"] .text-emerald-600'),
+    page.locator('[aria-label="Bias study"] .text-emerald-700'),
   ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Compute linearity" }).click();
@@ -157,6 +157,34 @@ test("printing drops the controls and keeps the report", async ({ page }) => {
   await expect(
     page.locator('[aria-label="Stability study"] svg').first(),
   ).toBeVisible();
+});
+
+test("printing keeps every reading, not just what fits the box (WEB-13)", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await gotoReady(page, "/msa");
+  const readings = Array.from({ length: 60 }, (_, i) =>
+    (10 + (i % 7) * 0.01).toFixed(2),
+  ).join("\n");
+  const textarea = page.getByLabel("Stability study").getByLabel("Readings");
+  await textarea.fill(readings);
+  const row = page.getByLabel("Readings for part 1");
+  await row.fill(
+    "10.92, 10.97, 11.07, 11.12, 11.05, 10.99, 11.03, 11.08, 10.95, 11.01",
+  );
+
+  await page.emulateMedia({ media: "print" });
+
+  // Nothing hidden behind a scrollbar: the box is as large as its content.
+  const clipped = async (el: typeof textarea) =>
+    el.evaluate(
+      (node) =>
+        node.scrollHeight > node.clientHeight + 1 ||
+        node.scrollWidth > node.clientWidth + 1,
+    );
+  expect(await clipped(textarea)).toBe(false);
+  expect(await clipped(row)).toBe(false);
 });
 
 test("msa is reachable from the nav", async ({ page }) => {

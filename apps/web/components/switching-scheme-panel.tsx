@@ -65,8 +65,8 @@ const SEVERITY_LABEL: Record<InspectionSeverity, string> = {
 /** Severity is a state, not a score: four states, four colours, no gradient. */
 function severityTone(severity: InspectionSeverity): string {
   if (severity === "normal") return "text-foreground";
-  if (severity === "reduced") return "text-emerald-600 dark:text-emerald-400";
-  if (severity === "tightened") return "text-amber-600 dark:text-amber-400";
+  if (severity === "reduced") return "text-emerald-700 dark:text-emerald-400";
+  if (severity === "tightened") return "text-amber-700 dark:text-amber-400";
   return "text-red-600 dark:text-red-400";
 }
 
@@ -172,12 +172,12 @@ export function SwitchingSchemePanel({
           />
         </label>
         {outcomes == null && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             Use A for an acceptable lot and R for one that is not.
           </span>
         )}
         {acceptanceNumber === undefined && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-700 dark:text-amber-400">
             The acceptance number is a whole number of 0 or more, or empty if
             not known.
           </span>
