@@ -4,6 +4,9 @@
 
 <!-- max 3 -->
 
+- 2026-12-14 claimed by session `claude/laughing-rhodes-cd5cbd`: the
+  no-decision review bugs T-0122, T-0107, T-0108, T-0109, T-0101 (one block).
+
 - (Doing is clear. What is left of the old T-0018 split: T-0036 increment 3, a
   code-letter lookup, only worth revisiting if something real needs it; and
   T-0038, parked. **T-0041 is finished** -- the study file is wired on all three
