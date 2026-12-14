@@ -173,9 +173,15 @@ test("acceptance sampling prints its report without the controls", async ({
   await page.getByRole("button", { name: "Design the plan" }).click();
   await expect(page.getByText("4 or fewer")).toBeVisible();
 
+  // The app's own navigation, by name: the dev overlay brings a <nav> of its
+  // own, and a bare "nav" locator then matches two elements (T-0123). Visible
+  // first, so the print check below cannot pass on an empty match.
+  const nav = page.locator('nav[aria-label="Main"]');
+  await expect(nav).toBeVisible();
+
   await page.emulateMedia({ media: "print" });
 
-  await expect(page.locator("nav")).toBeHidden();
+  await expect(nav).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Design the plan" }),
   ).toBeHidden();
