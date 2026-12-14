@@ -37,9 +37,6 @@ byte-verified release.
   `Release-As: 0.5.0`; release-please would otherwise propose 1.0.0): T-0107
   (switching score), T-0103 (Cpm on sigma_overall, target inside the spec),
   T-0104 (Nelson 1-4 in `stability()` and the CLI exit code).
-- **T-0125:** next 16.4.1 has seven MODERATE advisories (one applies to
-  self-hosting); Dependabot PR #57 (16.4.5) fixes them. The `next dev`
-  upgrade nudge was not followed.
 - **T-0081:** a commit body line that starts with `word(` makes release-please
   drop the whole commit from the notes.
 - **T-0078:** core warnings quote 0-based indices, app and CLI count from 1.
@@ -48,16 +45,12 @@ byte-verified release.
 
 - **Release 0.5.0:** merge release PR #60 and publish to PyPI (see the
   PyPI version-trap steps: stamp uv.lock on the release branch first).
-- **T-0125 / T-0116:** approve merging branch `deps/2026-12-14` (lock and
-  override updates only, no code change).
 - Confirm or edit the proposed success criterion above (Outcome is yours).
 
 ## Next actions
 
-1. **T-0125/T-0116/T-0120** -- merge branch `deps/2026-12-14` (all
-   dependency updates, gates green), then close the seven Dependabot PRs.
-2. **T-0081** -- CI parser check for release-please notes.
-3. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
+1. **T-0081** -- CI parser check for release-please notes.
+2. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
 
 ## Dates
 

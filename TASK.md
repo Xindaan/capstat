@@ -119,37 +119,6 @@
   the maintainer); old text verbatim in `docs/state_archiv_2026-10-21.md`.
   TASK.md size stays open (portfolio-wide question, not decided yet).
 
-- T-0116 **Dependabot backlog: 13 open alerts, 6 update PRs.** (2026-10-21,
-  found while rewriting STATE.md.) `gh` showed 13 open alerts, high ones on
-  `next` (x2), `vite` and `source-map-js`, and open PRs #47, #48, #50-#53
-  (incl. next 16.3.8, #53). The T-0046 "zero alerts" state of 2026-08-16 no
-  longer holds. Done when: the high alerts are closed (merged or dismissed
-  with a reason) and the remaining PRs are merged or closed.
-  **Alerts part done 2026-11-05 (T-0119):** all 10 open alerts fixed on main.
-  PRs #54 (virtualenv) and #55 (next) carry the same bumps and are superseded;
-  open are #47, #48, #50, #51, #52.
-
-- T-0120 **npm audit flags dev-only packages Dependabot does not.** (2026-11-05,
-  found during T-0119.) After T-0119 `npm audit` in `apps/web` still reports
-  zod 4.4.3 HIGH (GHSA-mrhx-c7xc-m3w5, fix 4.6.6; via eslint-config-next ->
-  eslint-plugin-react-hooks, which allows `^4.0.0`) and 8 MODERATE in the
-  typescript-eslint / minimatch chain. All lint-time only, none ships in the
-  app. Done when: zod is raised in the lock (in range, lock-only) and the
-  moderate chain is fixed or dismissed with a reason.
-  **Dependabot alert #60 (2026-11-05, opened by the rescan after T-0119):**
-  minimatch 10.2.5 MEDIUM (GHSA-g3hv-75wg-m249, fix 11.0.1), only the copy
-  under `@typescript-eslint/typescript-estree` 8.64.0. Not lock-fixable: that
-  package, up to its latest 8.72.1, requires `minimatch ^10.2.2`, so 11.0.1
-  needs an override outside the declared range (major). The other copies
-  (3.1.5, 5.1.9) are below the vulnerable range `>= 7.0.0`.
-  **Fixed 2026-11-05 by override (maintainer's decision, replacing the earlier
-  same-day "leave open"; pattern from Gardena T-0643):** `apps/web/package.json`
-  `"minimatch@>=7 <11.0.1": "^11.0.1"` -> typescript-estree now loads 11.0.4.
-  npm audit 9 -> 1 (the 8 MODERATE are gone, zod remains); eslint, tsc, vitest
-  154/154, next build green; probe: breaking the 11.0.4 copy makes eslint exit
-  2, so lint really loads it. Remove the override once typescript-eslint
-  declares `minimatch ^11`. Open in T-0120: only zod.
-
 - **External review 2026-08-22 (Ox Alpha via OpenRouter, source read only, no
   execution).** Twelve findings; every cited site was re-read here and the four
   algorithmic/IO ones reproduced. One finding was wrong (see T-0062), the rest
@@ -607,37 +576,17 @@
   host (GitHub Pages, free) for the app plus a compute host for the API -- the
   `output: "standalone"` Docker setup is for self-hosting, not that.
 
-- T-0125 (2026-12-14) **npm audit: next 16.4.1 and two new dev-only
-  findings.** `npm audit` in `apps/web` (2026-12-14): next 16.4.1 MODERATE x7
-  (range `>=16.0.0 <=16.4.4`: 'use cache' leaks, image-optimizer SVG bypass,
-  Edge-runtime cookie header, cross-client response injection when
-  self-hosted); cross-spawn 7.0.6 CRITICAL (Windows-only command injection,
-  via eslint, dev-only); minimatch 11.0.4 HIGH (range now `7.4.0 - 11.0.7`, so
-  the T-0120 override target `^11.0.1` no longer suffices, dev-only); zod as in
-  T-0120. capstat uses neither 'use cache' nor `next/image`, but ships
-  `output: "standalone"` for self-hosting, so the response-injection advisory
-  applies. Dependabot PR #57 (next 16.4.1 -> 16.4.5, patch) leaves the next
-  range; `next dev` itself recommends `next upgrade --agent=security`, which
-  was not run. Done when: #57 merged (or next raised in the lock) with tsc,
-  vitest, Playwright and `next build` green; the minimatch override raised to
-  `^11.0.8` with the T-0120 probe repeated; cross-spawn raised or dismissed
-  with a reason.
-- T-0126 (2026-12-14) **Print in Firefox and Safari clips long inputs.** The
-  print rule that sizes textareas and inputs to their content (T-0109, WEB-13)
-  uses `field-sizing`, which only Chromium supports. A print-only text mirror
-  of each field would cover the other browsers.
-  **2026-12-14: all fixed on branch `deps/2026-12-14`** (`a0cf24b` uv.lock,
-  `caef504` web), waiting for the merge: next 16.4.5, minimatch override
-  `^11.0.8`, cross-spawn 7.1.2, zod 4.6.7 (in range, lock-only); npm audit 0.
-  The six uv PRs rebuilt on current main (pandas, httpx2, mypy, ruff, fastapi
-  0.142.2 -- adds opentelemetry-api, API only -- filelock). Gates there:
-  pytest 1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, vitest
-  165/165, `next build`, Playwright 78/78. After the merge close #47, #48,
-  #50, #51, #52, #57, #61 as superseded, and T-0116, T-0120, T-0125 are done.
-
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0116, T-0120, T-0125 (2026-12-14) **Dependency backlog cleared.** On main
+  `a0cf24b` (uv.lock: pandas 3.0.6, httpx2 2.13.1, mypy 2.4.0, ruff 0.16.10,
+  fastapi 0.142.2 -- adds opentelemetry-api, API only -- filelock 4.3.0) and
+  `caef504` (next 16.4.5, minimatch override `^11.0.8`, cross-spawn 7.1.2,
+  zod 4.6.7), rebuilt on current main. npm audit 0. Gates: pytest 1066/1066,
+  coverage 100 %, vitest 165/165, `next build`, Playwright 78/78; CI green on
+  `dc728e3`. PRs #47, #48, #50, #51, #52, #57, #61 closed as superseded.
 
 - T-0103 (2026-12-14) **Cpm on the overall sigma (CAP-2, CAP-3).** On
   branch `claude/laughing-rhodes-cd5cbd` (`7debac1`, `fix(capability)!`), as
