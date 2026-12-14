@@ -100,6 +100,17 @@ def test_capability_one_sided_spec_yields_null_indices(client: TestClient) -> No
     assert body["lsl"] is None
 
 
+def test_capability_target_outside_the_spec_is_a_422(client: TestClient) -> None:
+    """T-0103: a target the specification does not allow is refused by the
+    core, and the refusal reaches the client in the core's words."""
+    resp = client.post(
+        "/compute/capability",
+        json={"data": SERIES, "lsl": 9.5, "usl": 11.0, "target": 12.0},
+    )
+    assert resp.status_code == 422
+    assert "outside the specification" in resp.json()["detail"]
+
+
 def test_capability_accepts_subgroups(client: TestClient) -> None:
     subgroups = [[10.0, 10.1, 9.9, 10.2, 10.0] for _ in range(20)]
     resp = client.post(

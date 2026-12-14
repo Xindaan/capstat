@@ -7,12 +7,14 @@ two different standard deviations.
 
 **`sigma_within`** (short-term) is estimated from variation *inside* subgroups.
 It answers: how good could this process be if it held its current settings? It
-drives **Cp, Cpk, Cpm** — the *potential*.
+drives **Cp, Cpk** — the *potential*.
 
 **`sigma_overall`** (long-term) is the ordinary standard deviation of every
 observation. It absorbs drift, tool wear, shift changes — everything that moves
-the process between subgroups. It drives **Pp, Ppk** — the *actual* performance
-the customer receives.
+the process between subgroups. It drives **Pp, Ppk, Cpm** — the *actual*
+performance the customer receives. Cpm asks how far that output lies from the
+target, so it takes the overall sigma, as the NIST estimator with the sample
+standard deviation does.
 
 For a perfectly stable process the two coincide. For a real one, `Cpk > Ppk`,
 and the gap *is* the instability. A tool that reports only Cpk on a drifting
@@ -26,10 +28,14 @@ Cp  = (USL - LSL) / (6 * sigma)
 Cpu = (USL - mu)  / (3 * sigma)
 Cpl = (mu - LSL)  / (3 * sigma)
 Cpk = min(Cpu, Cpl)
-Cpm = (USL - LSL) / (6 * sqrt(sigma^2 + (mu - T)^2))
+Cpm = min(USL - T, T - LSL) / (3 * tau),   tau = sqrt(sigma_overall^2 + (mu - T)^2)
 ```
 
 Pp, Ppu, Ppl and Ppk are the same expressions evaluated with `sigma_overall`.
+For a target at the midpoint the Cpm expression is NIST's
+`(USL - LSL) / (6 * tau)`; for any other target it judges the process against
+the nearer limit, so an off-centre target cannot borrow the far side's room. A
+target outside `[LSL, USL]` is refused with an error.
 
 An index is `None` when it is not defined for the specification given: `Cp`,
 `Pp` and `Cpm` need *both* limits, `Cpm` additionally needs a target, and the

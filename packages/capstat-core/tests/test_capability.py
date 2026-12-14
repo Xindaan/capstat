@@ -232,12 +232,14 @@ def test_moving_range_sigma_uses_d2_of_two() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_cpm_equals_cp_when_the_process_is_on_target() -> None:
-    """Algebraic identity: with mu == T the penalty term vanishes."""
+def test_cpm_equals_pp_when_the_process_is_on_a_midpoint_target() -> None:
+    """Algebraic identity: with mu == T at the midpoint the penalty vanishes and
+    Cpm is Pp -- the overall sigma, not the within one (T-0103)."""
     data = _stable_subgroups(k=50, n=5)
-    on_target = float(data.mean())
-    report = capability(data, lsl=95.0, usl=105.0, target=on_target)
-    assert report.cpm == pytest.approx(report.cp, rel=1e-12)
+    mean = float(data.mean())
+    report = capability(data, lsl=mean - 5.0, usl=mean + 5.0, target=mean)
+    assert report.cpm == pytest.approx(report.pp, rel=1e-12)
+    assert report.cpm != pytest.approx(report.cp, rel=1e-6)
 
 
 def test_cpm_punishes_being_off_target_even_when_cp_does_not() -> None:
@@ -264,12 +266,52 @@ def test_cpm_is_not_computed_without_an_explicit_target() -> None:
 
 def test_cpm_matches_its_formula() -> None:
     data = _stable_subgroups(k=40, n=5)
-    target = 101.0
+    target = 100.0  # the midpoint: NIST's symmetric form applies
     report = capability(data, lsl=95.0, usl=105.0, target=target)
-    expected = (105.0 - 95.0) / (
-        6.0 * math.sqrt(report.sigma_within**2 + (report.mean - target) ** 2)
-    )
+    # Independent of the module: the sample sd of the flat data (NIST's s).
+    s = float(np.std(data.ravel(), ddof=1))
+    expected = (105.0 - 95.0) / (6.0 * math.sqrt(s**2 + (report.mean - target) ** 2))
     assert report.cpm == pytest.approx(expected, rel=1e-12)
+
+
+def test_cpm_on_a_drifting_process_uses_the_overall_sigma() -> None:
+    """CAP-2: on a drifting process the within sigma is small and a Cpm built
+    on it reported 3.43 where the sample-sd estimator gives about 1. Cpm
+    describes the output the customer receives, so it must fall with Pp."""
+    rng = np.random.default_rng(5)
+    drift = np.linspace(-2.0, 2.0, 40)[:, None]
+    data = 100.0 + drift + rng.normal(0.0, 0.3, (40, 5))
+    report = capability(data, lsl=95.0, usl=105.0, target=100.0)
+    s = float(np.std(data.ravel(), ddof=1))
+    assert report.sigma_within < 0.5 * s
+    expected = 10.0 / (6.0 * math.sqrt(s**2 + (report.mean - 100.0) ** 2))
+    assert report.cpm == pytest.approx(expected, rel=1e-12)
+    assert report.cpm is not None and report.cp is not None
+    assert report.cpm < report.cp
+
+
+def test_cpm_judges_an_off_midpoint_target_against_the_nearer_limit() -> None:
+    """CAP-3: a target of 103 in [95, 105] leaves 2 units to the USL. The
+    symmetric formula used the full width of 10 and reported a Cpm far above a
+    process that spills over the USL."""
+    data = _stable_subgroups(k=40, n=5)
+    report = capability(data, lsl=95.0, usl=105.0, target=103.0)
+    s = float(np.std(data.ravel(), ddof=1))
+    tau = math.sqrt(s**2 + (report.mean - 103.0) ** 2)
+    assert report.cpm == pytest.approx(min(105.0 - 103.0, 103.0 - 95.0) / (3 * tau))
+    symmetric = 10.0 / (6.0 * tau)
+    assert report.cpm is not None and report.cpm < symmetric
+
+
+@pytest.mark.parametrize("target", [94.9, 105.1])
+def test_a_target_outside_the_specification_is_refused(target: float) -> None:
+    with pytest.raises(ValueError, match="outside the specification"):
+        capability(_stable_subgroups(), lsl=95.0, usl=105.0, target=target)
+
+
+def test_a_target_on_a_limit_is_allowed_and_scores_zero() -> None:
+    report = capability(_stable_subgroups(), lsl=95.0, usl=105.0, target=105.0)
+    assert report.cpm == 0.0
 
 
 # ---------------------------------------------------------------------------

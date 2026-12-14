@@ -32,7 +32,9 @@ sources:
       process capability: Cpm. Journal of Quality Technology, 20(3), 162-175.
     note: >
       Formula as stated by the NIST e-Handbook:
-      Cpm = (USL - LSL) / (6 * sqrt(sigma^2 + (mu - T)^2)).
+      Cpm = (USL - LSL) / (6 * sqrt(sigma^2 + (mu - T)^2)), sigma the sample
+      standard deviation (capstat: sigma_overall). Off the midpoint capstat
+      uses min(USL - T, T - LSL) / (3 * tau), equal to it at the midpoint.
   d2_table:
     title: >
       Montgomery, D. C. Introduction to Statistical Quality Control,

@@ -70,8 +70,12 @@ import numpy as np
 import numpy.typing as npt
 from scipy import stats
 
-from capstat_core._validation import as_sample, check_scalar
-from capstat_core.capability import CapabilityReport, capability
+from capstat_core._validation import as_sample
+from capstat_core.capability import (
+    CapabilityReport,
+    capability,
+    check_specification,
+)
 from capstat_core.caveats import Caveat
 from capstat_core.normality import (
     AD_MIN_SAMPLE_SIZE,
@@ -315,24 +319,6 @@ class PercentileCapability:
     warnings: tuple[Caveat, ...]
 
 
-def _check_limits(
-    lsl: float | None, usl: float | None, target: float | None = None
-) -> None:
-    """The specification checks :func:`~capstat_core.capability.capability` makes.
-
-    Finite first (:func:`~capstat_core._validation.check_scalar`): ``lsl >= usl``
-    is False for NaN, so a NaN limit used to pass and leave a Ppk computed
-    against the other limit alone.
-    """
-    if lsl is None and usl is None:
-        raise ValueError("at least one specification limit (lsl or usl) is required")
-    for name, value in (("lsl", lsl), ("usl", usl), ("target", target)):
-        if value is not None:
-            check_scalar(name, value)
-    if lsl is not None and usl is not None and lsl >= usl:
-        raise ValueError(f"lsl ({lsl}) must be strictly below usl ({usl})")
-
-
 def percentile_capability(
     data: npt.ArrayLike,
     *,
@@ -356,7 +342,7 @@ def percentile_capability(
         A scipy distribution name, a :class:`DistributionFit`, or ``None`` to
         pick the best-scoring candidate automatically via :func:`fit_distribution`.
     """
-    _check_limits(lsl, usl)
+    check_specification(lsl, usl)
     arr = as_sample(data, minimum=AD_MIN_SAMPLE_SIZE)
     _require_distinct_values(arr)
 
@@ -503,7 +489,7 @@ def box_cox_capability(
         (and shifting is a decision for the user to make and document, not for
         capstat to make silently).
     """
-    _check_limits(lsl, usl, target)
+    check_specification(lsl, usl, target)
     arr = as_sample(data, minimum=AD_MIN_SAMPLE_SIZE)
 
     if np.any(arr <= 0.0):
@@ -731,7 +717,7 @@ def analyze_capability(
     distribution can be estimated from them (see
     :func:`_require_distinct_values`).
     """
-    _check_limits(lsl, usl, target)
+    check_specification(lsl, usl, target)
     arr = as_sample(data, minimum=AD_MIN_SAMPLE_SIZE)
     _require_distinct_values(arr)
 

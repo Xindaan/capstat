@@ -270,11 +270,10 @@ export function CapabilityDashboard({
           </div>
 
           {original && (
-            // WEB-16: the numbers behind the indices. Cpm is left out until
-            // its sigma is settled (T-0103), rather than shown on the basis
-            // the maintainer has decided to replace.
+            // WEB-16: the numbers behind the indices. Cpm is on the overall
+            // sigma and judged against the nearer limit (T-0103).
             <dl
-              className="grid grid-cols-3 gap-x-4 gap-y-1 text-xs sm:grid-cols-7"
+              className="grid grid-cols-3 gap-x-4 gap-y-1 text-xs sm:grid-cols-8"
               aria-label="Process statistics"
             >
               {[
@@ -285,6 +284,7 @@ export function CapabilityDashboard({
                 ["Cpu", original.cpu],
                 ["Ppl", original.ppl],
                 ["Ppu", original.ppu],
+                ["Cpm", original.cpm],
               ].map(([label, value]) => (
                 <div key={label as string} className="flex flex-col">
                   <dt className="text-muted">{label}</dt>

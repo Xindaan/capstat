@@ -317,6 +317,10 @@ def test_box_cox_refuses_non_positive_limits() -> None:
     with pytest.raises(ValueError, match="strictly positive lsl"):
         box_cox_capability(_lognormal(), lsl=-5.0, usl=60.0)
     with pytest.raises(ValueError, match="strictly positive target"):
+        # One-sided, so the target is inside the specification and it is the
+        # positivity rule, not the range rule (T-0103), that refuses it.
+        box_cox_capability(_lognormal(), usl=60.0, target=0.0)
+    with pytest.raises(ValueError, match="outside the specification"):
         box_cox_capability(_lognormal(), lsl=5.0, usl=60.0, target=0.0)
 
 

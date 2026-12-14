@@ -5,11 +5,13 @@ two different standard deviations:
 
 * **sigma_within** (short-term) is estimated from variation *inside* subgroups.
   It answers: how good could this process be if it held its current settings?
-  It drives **Cp, Cpk, Cpm** -- the *potential*.
+  It drives **Cp, Cpk** -- the *potential*.
 * **sigma_overall** (long-term) is the ordinary standard deviation of every
   observation. It absorbs drift, tool wear, shift changes -- everything that
-  moves the process between subgroups. It drives **Pp, Ppk** -- the *actual*
-  performance the customer receives.
+  moves the process between subgroups. It drives **Pp, Ppk, Cpm** -- the
+  *actual* performance the customer receives. Cpm measures how far the output
+  the customer gets lies from the target, so it takes the overall sigma, as
+  the NIST estimator does (decided 2026-10-07, T-0103).
 
 For a perfectly stable process the two coincide. For a real one, ``Cpk > Ppk``,
 and the gap *is* the instability. A tool that reports only Cpk on a drifting
@@ -27,9 +29,15 @@ Formulas (NIST/SEMATECH e-Handbook 6.1.6)::
     Cpu = (USL - mu)  / (3 * sigma)
     Cpl = (mu - LSL)  / (3 * sigma)
     Cpk = min(Cpu, Cpl)
-    Cpm = (USL - LSL) / (6 * sqrt(sigma^2 + (mu - T)^2))
+    Cpm = min(USL - T, T - LSL) / (3 * tau),  tau = sqrt(sigma^2 + (mu - T)^2)
 
-Pp, Ppu, Ppl, Ppk are the same expressions evaluated with sigma_overall.
+Pp, Ppu, Ppl, Ppk are the same expressions evaluated with sigma_overall, and
+Cpm is always evaluated with sigma_overall. For a target at the midpoint of the
+specification the Cpm expression is NIST's (USL - LSL) / (6 * tau); for any
+other target it judges the process against the nearer limit (the asymmetric
+form usually attributed to Chan, Cheng & Spiring as Cpm*; the attribution is
+recalled, the formula is the one decided in T-0103). A target outside
+[LSL, USL] is refused: no index can describe it.
 
 References
 ----------
@@ -204,6 +212,36 @@ def _indices(
     return two_sided, lower, upper, k_index
 
 
+def check_specification(
+    lsl: float | None, usl: float | None, target: float | None = None
+) -> None:
+    """The specification checks every capability path makes, in one place.
+
+    Finite first: ``lsl >= usl`` is False for NaN, and an infinite limit is not
+    a one-sided specification (omit the limit for that). The non-normal paths
+    import this rather than keep a copy, so a rule added here (the target
+    range, T-0103) cannot miss one of them.
+    """
+    if lsl is None and usl is None:
+        raise ValueError("at least one specification limit (lsl or usl) is required")
+    # Finite first: ``lsl >= usl`` is False for NaN, and an infinite limit is
+    # not a one-sided specification (omit the limit for that).
+    for name, value in (("lsl", lsl), ("usl", usl), ("target", target)):
+        if value is not None:
+            check_scalar(name, value)
+    if lsl is not None and usl is not None and lsl >= usl:
+        raise ValueError(f"lsl ({lsl}) must be strictly below usl ({usl})")
+    if target is not None and (
+        (lsl is not None and target < lsl) or (usl is not None and target > usl)
+    ):
+        # Accepted silently before (CAP-3): the symmetric formula then reported
+        # a confident Cpm for a target no conforming part can hit.
+        raise ValueError(
+            f"target ({target}) lies outside the specification "
+            f"[{lsl}, {usl}]; a target must be a value the specification allows"
+        )
+
+
 def capability(
     data: npt.ArrayLike,
     *,
@@ -213,7 +251,7 @@ def capability(
     within_method: WithinMethod | None = None,
     alpha: float = 0.05,
 ) -> CapabilityReport:
-    """Compute capability (Cp, Cpk, Cpm) and performance (Pp, Ppk) indices.
+    """Compute capability (Cp, Cpk) and performance (Pp, Ppk, Cpm) indices.
 
     Parameters
     ----------
@@ -228,7 +266,7 @@ def capability(
         The target value for Cpm. If omitted, ``cpm`` is ``None``: capstat does
         not silently assume the target is the midpoint of the specification,
         because for an asymmetric tolerance that assumption is wrong and the
-        resulting Cpm is meaningless.
+        resulting Cpm is meaningless. It must lie within the given limits.
     within_method:
         How to estimate the short-term sigma. Defaults to ``"pooled"`` for
         subgroups and ``"moving_range"`` for individuals.
@@ -239,8 +277,9 @@ def capability(
     ------
     ValueError
         If neither limit is given, if a limit or the target is not a finite
-        number, if ``lsl >= usl``, if the data have fewer than two subgroups,
-        or if the estimated sigma is zero.
+        number, if ``lsl >= usl``, if the target lies outside the limits, if
+        the data have fewer than two subgroups, or if the estimated sigma is
+        zero.
 
     Notes
     -----
@@ -251,15 +290,7 @@ def capability(
     normal model is rejected. Take that warning seriously; a Cpk computed on
     visibly non-normal data is not a conservative estimate, it is a wrong one.
     """
-    if lsl is None and usl is None:
-        raise ValueError("at least one specification limit (lsl or usl) is required")
-    # Finite first: ``lsl >= usl`` is False for NaN, and an infinite limit is
-    # not a one-sided specification (omit the limit for that).
-    for name, value in (("lsl", lsl), ("usl", usl), ("target", target)):
-        if value is not None:
-            check_scalar(name, value)
-    if lsl is not None and usl is not None and lsl >= usl:
-        raise ValueError(f"lsl ({lsl}) must be strictly below usl ({usl})")
+    check_specification(lsl, usl, target)
 
     groups = _as_subgroups(data)
     k, n = groups.shape
@@ -295,8 +326,8 @@ def capability(
 
     cpm: float | None = None
     if lsl is not None and usl is not None and target is not None:
-        deviation = math.sqrt(sigma_within**2 + (mean - target) ** 2)
-        cpm = (usl - lsl) / (6.0 * deviation)
+        tau = math.sqrt(sigma_overall**2 + (mean - target) ** 2)
+        cpm = min(usl - target, target - lsl) / (3.0 * tau)
 
     normality: NormalityAssessment | None = None
     if flat.size >= AD_MIN_SAMPLE_SIZE:

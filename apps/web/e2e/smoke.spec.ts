@@ -553,6 +553,7 @@ test("normality caveats are shown, and qualify the badge (WEB-15, WEB-16)", asyn
       cpu: 1.57,
       ppl: 1.31,
       ppu: 1.52,
+      cpm: 1.21,
       mean: 12345.6,
     },
     normality: {
@@ -584,6 +585,8 @@ test("normality caveats are shown, and qualify the badge (WEB-15, WEB-16)", asyn
   await expect(stats).toContainText("12345.6");
   await expect(stats).toContainText("0.0001235");
   await expect(stats).toContainText("1.57");
+  // Cpm is shown now that its sigma is settled (T-0103).
+  await expect(stats).toContainText("Cpm1.21");
 });
 
 test("a row-index column is neither auto-selected nor silently analysed", async ({
