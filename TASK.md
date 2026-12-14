@@ -61,41 +61,6 @@
     `fix/review-2026-10-01` branches are removed. Follow-up per patch:
     impl-web-a -> T-0101, impl-ingest -> T-0110, impl-sampling -> T-0121.
 
-- T-0103 **Cpm -- needs a decision.** CAP-2: Cpm uses sigma_within (stated in
-  the module docstring, pinned by a test asserting Cpm == Cp on target); on a
-  drifting process capstat reports 3.43 where the NIST 6.1.6 estimator with the
-  sample sd gives 1.06. NIST uses `s` for every index, so it does not settle
-  within vs overall; Minitab files Cpm under overall capability (recalled, not
-  checked here). CAP-3: an off-midpoint target goes into the symmetric formula
-  -- measured Cpm 3.41 with Cpk 0.70 and 1.65 % beyond USL, where
-  min(USL-T, T-LSL)/(3 tau) gives 0.68; a target outside the limits is
-  accepted silently.
-  **Decided 2026-10-07 (maintainer): sigma_overall.** Cpm moves to the
-  performance family; an off-midpoint target uses min(USL-T, T-LSL)/(3 tau);
-  a target outside [LSL, USL] is refused. Breaking (`fix(capability)!:`).
-  2026-12-14: no parameter left open -- ready to implement. The capability
-  panel does not show Cpm until this lands (T-0109 added the other process
-  statistics). Natural release partner: T-0107's breaking change.
-
-- T-0104 **What "in control" and "stable" mean -- needs a decision.**
-  CHART-6: the pair verdict is location AND dispersion; the MR chart alone
-  signals on 0.92 % of points of a stable process (P(|Z| > 2.606)), so a stable
-  series reads "Out of control" 23 % of the time at N = 30 and 63 % at N = 100.
-  CHART-9 / WEB-14: the badge ignores the run rules listed under it, and so do
-  `stability()` and the CLI exit code. MSA-5: `stability()` -- 23 % false
-  alarms on a stable gauge, 49 % detection of a 3-sigma drift, wording "the
-  gage drifted" for any signal. CHART-7: one outlier counted as three points.
-  One fix covers all of them; count it once.
-  **Decided 2026-10-07 (maintainer): the switched-on run rules count.** Badge,
-  `stability()` and `--fail-on-signal` include them; the wording names the
-  chart that signalled instead of "the gage drifted"; the pair false-alarm
-  rate is documented. Breaking.
-  **Open parameter (found 2026-12-14):** `stability()` and the CLI have no rule
-  selection at all; the web defaults to Nelson 1-4 (`control-chart-panel.tsx`
-  `DEFAULT_RULES`). "The switched-on rules count" needs a default for both,
-  and every added rule raises the false-alarm rate that CHART-6/MSA-5 complain
-  about. Decision template in the 2026-12-14 session report.
-
 - T-0108 **Gage R&R: what is left after 2026-12-14 -- MSA-3.** Done on
   branch `claude/laughing-rhodes-cd5cbd` (2026-12-14): MSA-1 (`verdict_tolerance`,
   `gage-rr.tolerance-*` caveats, %Tolerance card), MSA-4 as decided 2026-10-07
@@ -642,28 +607,65 @@
   host (GitHub Pages, free) for the app plus a compute host for the API -- the
   `output: "standalone"` Docker setup is for self-hosting, not that.
 
-- T-0123 (2026-12-14) **Two e2e print tests are red on main.**
-  `acceptance-sampling.spec.ts` "prints its report without the controls" and
-  `msa.spec.ts` "printing drops the controls and keeps the report" fail with a
-  strict-mode violation: `locator('nav')` resolves to 2 elements, the second
-  being the Next dev overlay's own `<nav>` (measured 2026-12-14 on a clean
-  checkout of main `6926afb`; Playwright otherwise green). Likely since the
-  Next upgrade (T-0119). Fix: scope the locator to the app's nav (as the SVG
-  checks already scope to the panel). Related: the print rule sizing inputs to
-  their content (T-0109, WEB-13) uses `field-sizing`, which only Chromium
-  browsers support -- Firefox and Safari still clip; a print-only text mirror
-  would cover them.
-
-- T-0124 (2026-12-14) **Upload panel: a slow first upload can overwrite a
-  second.** `components/upload-panel.tsx:32` holds its own status outside the
-  T-0101 hook; two quick uploads let the older response win (by inference, not
-  reproduced). Move it onto `useComputation` keyed by the file. Also seen on
-  2026-12-14: `next dev` prints a security-upgrade notice suggesting
-  `next upgrade --agent=security` -- check against T-0116/T-0120.
+- T-0125 (2026-12-14) **npm audit: next 16.4.1 and two new dev-only
+  findings.** `npm audit` in `apps/web` (2026-12-14): next 16.4.1 MODERATE x7
+  (range `>=16.0.0 <=16.4.4`: 'use cache' leaks, image-optimizer SVG bypass,
+  Edge-runtime cookie header, cross-client response injection when
+  self-hosted); cross-spawn 7.0.6 CRITICAL (Windows-only command injection,
+  via eslint, dev-only); minimatch 11.0.4 HIGH (range now `7.4.0 - 11.0.7`, so
+  the T-0120 override target `^11.0.1` no longer suffices, dev-only); zod as in
+  T-0120. capstat uses neither 'use cache' nor `next/image`, but ships
+  `output: "standalone"` for self-hosting, so the response-injection advisory
+  applies. Dependabot PR #57 (next 16.4.1 -> 16.4.5, patch) leaves the next
+  range; `next dev` itself recommends `next upgrade --agent=security`, which
+  was not run. Done when: #57 merged (or next raised in the lock) with tsc,
+  vitest, Playwright and `next build` green; the minimatch override raised to
+  `^11.0.8` with the T-0120 probe repeated; cross-spawn raised or dismissed
+  with a reason.
+- T-0126 (2026-12-14) **Print in Firefox and Safari clips long inputs.** The
+  print rule that sizes textareas and inputs to their content (T-0109, WEB-13)
+  uses `field-sizing`, which only Chromium supports. A print-only text mirror
+  of each field would cover the other browsers.
 
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0103 (2026-12-14) **Cpm on the overall sigma (CAP-2, CAP-3).** On
+  branch `claude/laughing-rhodes-cd5cbd` (`7debac1`, `fix(capability)!`), as
+  decided 2026-10-07: tau uses sigma_overall, an off-midpoint target uses
+  min(USL-T, T-LSL)/(3 tau), a target outside [LSL, USL] is refused
+  (`check_specification`, shared with the non-normal path; 422 on the API).
+  Cpm shown in the capability panel. Negative probes: sigma_within (4 red),
+  symmetric formula (2 red), range check removed (2 red). Breaking, released
+  with T-0107 and T-0104.
+- T-0104 (2026-12-14) **The run rules count in every verdict (CHART-6,
+  CHART-7, CHART-9, WEB-14, MSA-5).** On branch `claude/laughing-rhodes-cd5cbd`
+  (`f05338a`, `fix(stability)!`). Default Nelson 1-4 (`DEFAULT_NELSON_RULES`,
+  as on the web, decided 2026-12-14): `stability(rules=...)` with `rules` and
+  `rule_violations` in the report, `"rules"` on `/compute/stability`, CLI
+  `--rules` (list or `none`) with `in_control`, `limits_in_control`, `rules`,
+  `rule_violations` in `--json`. The web badge is green only with clean limits
+  and rules, and says "Within limits" while the rules run or after they fail.
+  Warning per chart, rule 1 not counted twice, wording "look for the cause on
+  the chart named". False-alarm rate simulated (4,000 stable I-MR studies per
+  N, seed 20261214): limits only 20/37/63 %, with Nelson 1-4 26/49/77 % at
+  N = 25/50/100, in `docs/methods/control-charts.md`. Negative probes: core
+  verdict ignoring rules, rule 1 counted twice, CLI verdict, API ignoring
+  `rules`, web badge on limits only -- each red.
+- T-0123 (2026-12-14) **Print tests red under `next dev`.** (`f4c11f1`) The app
+  nav carries `aria-label="Main"`; both print tests locate it by that name and
+  assert it visible before print media, so the hidden check cannot pass on an
+  empty match. Negative probe: dropping `nav` from the print rule turns both
+  red. Firefox/Safari print clipping split off as T-0126.
+- T-0124 (2026-12-14) **A slow first upload replaced a later one.**
+  (`b8480b3`) Reproduced in Playwright (a second file delivered while the
+  first was in flight; the input is disabled then, so a user reaches it only
+  through paths that bypass that). The panel numbers its uploads like
+  `startRun` -- only the newest writes, reset discards in-flight answers --
+  rather than moving onto `useComputation`, because the success also
+  preselects a column. Negative probe: guard removed, test red. The `next dev`
+  security notice is filed as T-0125.
 
 - T-0101 (2026-12-14) **Results follow their inputs (WEB-4, UX-1, UX-4,
   WEB-27).** On branch `claude/laughing-rhodes-cd5cbd` (`28a3353`), ported by

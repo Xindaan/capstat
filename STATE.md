@@ -20,43 +20,44 @@ byte-verified release.
 
 - **M1-M6 complete, v0.1.0 released 2026-07-21; repo public** (2026-07-23).
   Local-only by decision (T-0026): `docker compose up`, no public demo.
-- **Review bugs without an open decision fixed on branch
-  `claude/laughing-rhodes-cd5cbd`** (2026-12-14, not pushed, not merged):
-  T-0122, T-0107 (`fix(sampling)!`, breaking), T-0108 except MSA-3, T-0109,
-  T-0101. Gates there: pytest 1053/1053, coverage 100 %, mypy --strict, ruff,
-  vitest and Playwright (two print tests red, also on main: T-0123).
-- **Third review 2026-10-01** (T-0095..T-0115): open after that branch are
-  T-0103, T-0104 (both decided 2026-10-07, T-0104 with one open parameter),
-  T-0108 (MSA-3), T-0111..T-0115.
+- **Review fixes of 2026-12-14 on local `main`, not pushed:** T-0122, T-0107,
+  T-0108 except MSA-3, T-0109, T-0101, T-0103, T-0104, T-0123, T-0124, merged
+  fast-forward from branch `claude/laughing-rhodes-cd5cbd`. Gates: pytest
+  1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
+  vitest 165/165, Playwright 78/78.
+- **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3) and
+  T-0111..T-0115.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
   case exists (decided 2026-11-04).
 - Steering-file commits are `chore` (T-0094); an open release PR is normal.
 
 ## Live risks / pitfalls
 
-- **Breaking change waiting on the branch:** T-0107 changes the switching
-  score for bare outcomes; the next release from main after the merge is a
-  breaking one. T-0103 and T-0104 are breaking too and fit the same release.
+- **Three breaking changes wait on local `main`:** T-0107 (switching score),
+  T-0103 (Cpm on sigma_overall, target inside the spec), T-0104 (Nelson 1-4
+  in `stability()` and the CLI exit code). The next release is a breaking one;
+  each commit carries a `BREAKING CHANGE:` footer.
+- **T-0125:** next 16.4.1 has seven MODERATE advisories (one applies to
+  self-hosting); Dependabot PR #57 (16.4.5) fixes them. The `next dev`
+  upgrade nudge was not followed.
 - **T-0081:** a commit body line that starts with `word(` makes release-please
   drop the whole commit from the notes.
 - **T-0078:** core warnings quote 0-based indices, app and CLI count from 1.
-- **Dependabot (T-0116, T-0120):** update PRs #47, #48, #50-#52 open; npm
-  audit flags dev-only zod; minimatch override until typescript-eslint allows 11.
 
 ## With the maintainer
 
-- **Review and merge** branch `claude/laughing-rhodes-cd5cbd` (7 fix commits
-  plus steering files); it carries a `!` commit (T-0107).
-- **T-0104:** default run rules for `stability()` and the CLI (template in the
-  2026-12-14 session report).
-- **T-0116** Dependabot: merge or close the open update PRs.
+- **Push local `main`** (15 commits ahead of `origin/main`) and decide
+  when the breaking release goes out.
+- **T-0125 / T-0116:** merge #57 (next) and the other open update PRs, or
+  close them.
 - Confirm or edit the proposed success criterion above (Outcome is yours).
 
 ## Next actions
 
-1. **T-0123** -- scope the two print tests' `nav` locator (red on main).
-2. **T-0103** -- implement Cpm on sigma_overall (decided, breaking).
-3. **T-0081** -- CI parser check for release-please notes.
+1. **T-0125** -- next 16.4.5 via #57, minimatch override to `^11.0.8`,
+   cross-spawn (dev-only).
+2. **T-0081** -- CI parser check for release-please notes.
+3. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
 
 ## Dates
 
@@ -64,13 +65,13 @@ none
 
 ## Last done
 
-- 2026-12-14: **T-0122, T-0107, T-0108 (MSA-1/4/6), T-0109, T-0101** fixed on
-  branch `claude/laughing-rhodes-cd5cbd`, each with a negative probe.
+- 2026-12-14: **T-0103, T-0104** (both breaking), **T-0123, T-0124**, each
+  with a negative probe.
+- 2026-12-14: **T-0122, T-0107, T-0108 (MSA-1/4/6), T-0109, T-0101** fixed,
+  each with a negative probe; merged to local `main`.
 - 2026-12-04: **T-0121** whole-number sampling parameters (#58) and **T-0110**
   ingest robustness (#59) merged.
 - 2026-11-24: **v0.4.5 on PyPI** (review fixes of 2026-10-01, verified 19/19).
-- 2026-11-24: **Dirty agent worktrees saved as patches** (T-0101, T-0110,
-  T-0121), worktrees and local branches removed.
 - 2026-11-05: **T-0119** the ten open Dependabot alerts closed.
 <!-- snapshot-ende -->
 
