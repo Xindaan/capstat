@@ -48,14 +48,14 @@ byte-verified release.
 
 - **Release 0.5.0:** merge release PR #60 and publish to PyPI (see the
   PyPI version-trap steps: stamp uv.lock on the release branch first).
-- **T-0125 / T-0116:** merge #57 (next) and the other open update PRs, or
-  close them.
+- **T-0125 / T-0116:** approve merging branch `deps/2026-12-14` (lock and
+  override updates only, no code change).
 - Confirm or edit the proposed success criterion above (Outcome is yours).
 
 ## Next actions
 
-1. **T-0125** -- next 16.4.5 via #57, minimatch override to `^11.0.8`,
-   cross-spawn (dev-only).
+1. **T-0125/T-0116/T-0120** -- merge branch `deps/2026-12-14` (all
+   dependency updates, gates green), then close the seven Dependabot PRs.
 2. **T-0081** -- CI parser check for release-please notes.
 3. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
 

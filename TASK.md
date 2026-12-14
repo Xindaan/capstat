@@ -626,6 +626,14 @@
   print rule that sizes textareas and inputs to their content (T-0109, WEB-13)
   uses `field-sizing`, which only Chromium supports. A print-only text mirror
   of each field would cover the other browsers.
+  **2026-12-14: all fixed on branch `deps/2026-12-14`** (`a0cf24b` uv.lock,
+  `caef504` web), waiting for the merge: next 16.4.5, minimatch override
+  `^11.0.8`, cross-spawn 7.1.2, zod 4.6.7 (in range, lock-only); npm audit 0.
+  The six uv PRs rebuilt on current main (pandas, httpx2, mypy, ruff, fastapi
+  0.142.2 -- adds opentelemetry-api, API only -- filelock). Gates there:
+  pytest 1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, vitest
+  165/165, `next build`, Playwright 78/78. After the merge close #47, #48,
+  #50, #51, #52, #57, #61 as superseded, and T-0116, T-0120, T-0125 are done.
 
 ## Done
 
