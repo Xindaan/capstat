@@ -136,6 +136,74 @@ def test_a_signal_is_a_report_by_default_and_a_gate_only_when_asked(
     assert code == EXIT_SIGNAL
 
 
+# Twelve readings round 10, then nine just above the centre line: no point
+# crosses a limit, but the run of nine is Nelson rule 2.
+_RUN = [
+    10.0,
+    10.2,
+    9.9,
+    10.1,
+    9.8,
+    10.0,
+    10.1,
+    9.9,
+    10.2,
+    9.8,
+    10.0,
+    9.9,
+    10.08,
+    10.12,
+    10.05,
+    10.1,
+    10.07,
+    10.11,
+    10.06,
+    10.09,
+    10.1,
+]
+
+
+def test_chart_applies_nelson_1_to_4_by_default_as_the_web_does(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Without the rules the CLI called this run "in control" while the web
+    page, on the same readings, did not (T-0104)."""
+    csv = tmp_path / "run.csv"
+    csv.write_text("x\n" + "\n".join(str(v) for v in _RUN) + "\n")
+
+    code, out, _ = run(capsys, "chart", str(csv), "--json")
+    body = json.loads(out)
+    assert code == EXIT_OK
+    assert body["limits_in_control"] is True
+    assert body["in_control"] is False
+    assert body["rules"] == [1, 2, 3, 4]
+    assert [(v["rule"], v["point"]) for v in body["rule_violations"]] == [(2, 20)]
+
+    code, out, _ = run(capsys, "chart", str(csv))
+    assert "rule 2 at point 21" in out
+
+    code, _, _ = run(capsys, "chart", str(csv), "--fail-on-signal")
+    assert code == EXIT_SIGNAL
+    code, _, _ = run(capsys, "chart", str(csv), "--rules", "none", "--fail-on-signal")
+    assert code == EXIT_OK
+    # A set without rule 2 lets the run pass; the stated set follows the choice.
+    code, out, _ = run(capsys, "chart", str(csv), "--rules", "3,1", "--fail-on-signal")
+    assert code == EXIT_OK
+    assert "Nelson rules 1, 3 on" in out
+
+
+@pytest.mark.parametrize(
+    ("rules", "message"),
+    [("1,9", "numbered 1 to 8"), ("two", "expected rule numbers")],
+)
+def test_a_rule_list_it_cannot_apply_is_refused(
+    capsys: pytest.CaptureFixture[str], rules: str, message: str
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["chart", str(DEMO), "--column", "diameter_mm", "--rules", rules])
+    assert message in capsys.readouterr().err
+
+
 def test_an_ambiguous_column_is_refused_rather_than_guessed(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

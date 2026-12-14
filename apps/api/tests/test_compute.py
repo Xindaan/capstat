@@ -372,6 +372,45 @@ def test_stability_matches_core_and_nests_the_chart(client: TestClient) -> None:
     )
 
 
+def test_stability_reports_run_rules_and_lets_the_caller_choose(
+    client: TestClient,
+) -> None:
+    run = [
+        10.0,
+        10.2,
+        9.9,
+        10.1,
+        9.8,
+        10.0,
+        10.1,
+        9.9,
+        10.2,
+        9.8,
+        10.0,
+        9.9,
+        10.08,
+        10.12,
+        10.05,
+        10.1,
+        10.07,
+        10.11,
+        10.06,
+        10.09,
+        10.1,
+    ]
+    body = client.post("/compute/stability", json={"measurements": run}).json()
+    assert body["chart"]["in_control"] is True
+    assert body["stable"] is False
+    assert body["rules"] == [1, 2, 3, 4]
+    assert [v["rule"] for v in body["rule_violations"]] == [2]
+
+    body = client.post(
+        "/compute/stability", json={"measurements": run, "rules": []}
+    ).json()
+    assert body["stable"] is True
+    assert body["rule_violations"] == []
+
+
 def test_stability_accepts_subgroups(client: TestClient) -> None:
     subgroups = [[10.0, 10.1, 9.9] for _ in range(15)]
     body = client.post("/compute/stability", json={"measurements": subgroups}).json()

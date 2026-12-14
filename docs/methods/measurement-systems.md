@@ -149,4 +149,8 @@ This is not new statistics — it is a control chart on a master, and capstat sa
 so rather than dressing it up. `stability()` runs the readings through the
 validated I-MR (individuals) or X-bar/R (subgroups) chart. What it adds is the
 framing: an out-of-control point means the *gage* drifted, because the part's
-true value never moved.
+true value never moved. The verdict applies Nelson rules 1-4 as well as the
+limits, as every capstat verdict does, so a slow drift that never crosses a
+limit still counts. That costs false alarms -- about one study in four on a
+perfectly stable 25-reading series; the table is in
+[Control charts](control-charts.md#the-default-nelson-1-4).

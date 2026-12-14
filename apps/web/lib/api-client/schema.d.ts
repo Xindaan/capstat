@@ -1261,6 +1261,10 @@ export interface components {
         /** StabilityReportOut */
         StabilityReportOut: {
             chart: components["schemas"]["ChartPairOut"];
+            /** Rule Violations */
+            rule_violations: components["schemas"]["RuleViolationOut"][];
+            /** Rules */
+            rules: number[];
             /** Stable */
             stable: boolean;
             /** Warnings */
@@ -1273,6 +1277,8 @@ export interface components {
         StabilityRequest: {
             /** Measurements */
             measurements: number[] | number[][];
+            /** Rules */
+            rules?: number[];
         };
         /** SubgroupRequest */
         SubgroupRequest: {

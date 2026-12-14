@@ -57,12 +57,20 @@ import numpy.typing as npt
 from capstat_core.control_charts import ControlChart
 
 __all__ = [
+    "DEFAULT_NELSON_RULES",
     "NELSON_RULES",
     "WESTERN_ELECTRIC_RULES",
     "RuleViolation",
     "nelson_rules",
     "western_electric_rules",
 ]
+
+#: The run rules switched on unless a caller says otherwise: Nelson 1-4, the
+#: web app's default too. They decide a verdict wherever one is given -- the
+#: stability study, the CLI's ``--fail-on-signal`` and the web badge (T-0104,
+#: decided 2026-10-07 and 2026-12-14). Every added rule adds false alarms; the
+#: rate for this set is measured in docs/methods/control-charts.md.
+DEFAULT_NELSON_RULES: tuple[int, ...] = (1, 2, 3, 4)
 
 #: Nelson's eight tests, exactly as published (JQT 16(4), 1984).
 NELSON_RULES: dict[int, str] = {

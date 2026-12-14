@@ -2772,6 +2772,20 @@
           "chart": {
             "$ref": "#/components/schemas/ChartPairOut"
           },
+          "rule_violations": {
+            "items": {
+              "$ref": "#/components/schemas/RuleViolationOut"
+            },
+            "title": "Rule Violations",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
           "stable": {
             "title": "Stable",
             "type": "boolean"
@@ -2786,6 +2800,8 @@
         },
         "required": [
           "chart",
+          "rules",
+          "rule_violations",
           "warnings",
           "stable"
         ],
@@ -2816,6 +2832,13 @@
             ],
             "minLength": 2,
             "title": "Measurements"
+          },
+          "rules": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rules",
+            "type": "array"
           }
         },
         "required": [

@@ -211,6 +211,21 @@ export function ControlChartPanel({
   const ruleStatus = settled?.status ?? "running";
   const ruleMessage = settled?.message ?? "";
 
+  // The verdict covers the limits *and* the selected run rules, as the core's
+  // stability() and the CLI do: a run of nine on one side is a signal even
+  // with every point inside the limits. Until the rules have run, or if they
+  // failed, only the limits can be vouched for, and the badge says so.
+  const verdict: "in" | "out" | "limits" | "pending" =
+    state.kind !== "done" || !state.chart.in_control
+      ? "out"
+      : ruleStatus === "done"
+        ? rules.length > 0
+          ? "out"
+          : "in"
+        : ruleStatus === "error"
+          ? "limits"
+          : "pending";
+
   useEffect(() => {
     let cancelled = false;
     rulesCatalogue()
@@ -236,12 +251,20 @@ export function ControlChartPanel({
           <span
             className={[
               "rounded px-2 py-0.5 text-xs font-medium",
-              state.chart.in_control
+              verdict === "in"
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                : "bg-red-500/15 text-red-700 dark:text-red-300",
+                : verdict === "out"
+                  ? "bg-red-500/15 text-red-700 dark:text-red-300"
+                  : "bg-foreground/10 text-foreground/70",
             ].join(" ")}
           >
-            {state.chart.in_control ? "In control" : "Out of control"}
+            {verdict === "in"
+              ? "In control"
+              : verdict === "out"
+                ? "Out of control"
+                : verdict === "limits"
+                  ? "Within limits; run rules not applied"
+                  : "Within limits; checking run rules"}
           </span>
         )}
         {state.kind === "done" && (

@@ -11,7 +11,13 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from capstat_core import StabilityReport, i_mr_chart, stability, xbar_r_chart
+from capstat_core import (
+    DEFAULT_NELSON_RULES,
+    StabilityReport,
+    i_mr_chart,
+    stability,
+    xbar_r_chart,
+)
 
 
 def _steady(n: int = 30) -> np.ndarray:
@@ -62,3 +68,68 @@ def test_report_is_immutable() -> None:
     with pytest.raises(AttributeError):
         report.warnings = ()  # type: ignore[misc]
     assert isinstance(report, StabilityReport)
+
+
+# ---------------------------------------------------------------------------
+# The switched-on run rules count (T-0104)
+# ---------------------------------------------------------------------------
+
+# Twelve readings scattered about 10, then nine just above it: no point beyond
+# a limit, but Nelson rule 2 (nine on one side) fires at the last one.
+_RUN_ONLY = [
+    10.0,
+    10.2,
+    9.9,
+    10.1,
+    9.8,
+    10.0,
+    10.1,
+    9.9,
+    10.2,
+    9.8,
+    10.0,
+    9.9,
+    10.08,
+    10.12,
+    10.05,
+    10.1,
+    10.07,
+    10.11,
+    10.06,
+    10.09,
+    10.1,
+]
+
+
+def test_a_run_rule_signal_makes_the_gage_not_stable() -> None:
+    """CHART-9 / MSA-5: the verdict ignored the run rules, so a master whose
+    readings settled on one side read "stable". Nelson 1-4 count by default."""
+    report = stability(_RUN_ONLY)
+    assert report.chart.in_control  # nothing beyond a limit
+    assert report.rules == DEFAULT_NELSON_RULES == (1, 2, 3, 4)
+    assert [(v.rule, v.point) for v in report.rule_violations] == [(2, 20)]
+    assert report.stable is False
+    [note] = [w for w in report.warnings if w.code == "stability.not-stable"]
+    assert "Nelson rule(s) 2 on the individuals chart" in note
+    assert "gage drifted" not in note
+
+
+def test_limits_alone_when_no_rules_are_switched_on() -> None:
+    for rules in ((), None):
+        report = stability(_RUN_ONLY, rules=rules)
+        assert report.stable is True
+        assert report.rule_violations == ()
+
+
+def test_one_outlier_is_reported_per_chart_not_as_three_points() -> None:
+    """CHART-7: one wild reading is one point on the individuals chart and two
+    on the moving-range chart; the message summed them to three."""
+    readings = [10.0, 10.2, 9.9, 10.1, 9.8, 10.0, 10.1, 9.9, 10.2, 9.8] * 2
+    readings[12] = 12.0
+    report = stability(readings)
+    [note] = [w for w in report.warnings if w.code == "stability.not-stable"]
+    assert "1 point(s) beyond the limits of the individuals chart" in note
+    assert "2 point(s) beyond the limits of the moving range chart" in note
+    assert "3 out-of-control" not in note
+    # Rule 1 is the limit breach already named, not a second finding.
+    assert "Nelson rule(s) 1" not in note

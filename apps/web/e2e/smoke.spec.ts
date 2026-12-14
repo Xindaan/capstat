@@ -715,6 +715,62 @@ test("a failed run-rule request is reported, not rendered as a clean chart", asy
   await expect(page.getByText(/No Nelson run-rule violations/)).toHaveCount(0);
 });
 
+test("a run-rule signal makes the chart out of control even inside the limits", async ({
+  page,
+}) => {
+  // The badge used to read the limits alone, so a run of nine on one side of
+  // the centre line showed "In control" beside a listed rule-2 violation --
+  // and the core and CLI said the opposite (T-0104).
+  await mockApi(page);
+  await page.route("**/rules/nelson", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([
+        {
+          rule_set: "nelson",
+          rule: 2,
+          description: "Nine points in a row on one side of the centre line",
+          point: 20,
+          window: [12, 13, 14, 15, 16, 17, 18, 19, 20],
+        },
+      ]),
+    }),
+  );
+
+  await gotoReady(page, "/");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("measurement\n10.0\n10.1\n"),
+  });
+
+  await expect(page.getByText("Rule 2 @ point 21")).toBeVisible();
+  await expect(page.getByText("Out of control")).toBeVisible();
+  await expect(page.getByText("In control", { exact: true })).toHaveCount(0);
+});
+
+test("a failed run-rule request leaves only the limits vouched for", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.route("**/rules/nelson", (r) =>
+    r.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+
+  await gotoReady(page, "/");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("measurement\n10.0\n10.1\n"),
+  });
+
+  await expect(
+    page.getByText("Within limits; run rules not applied"),
+  ).toBeVisible();
+  await expect(page.getByText("In control", { exact: true })).toHaveCount(0);
+});
+
 test("the charts carry an accessible name that says what they show", async ({
   page,
 }) => {

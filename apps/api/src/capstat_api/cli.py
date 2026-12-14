@@ -29,7 +29,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from capstat_core import Caveat, analyze_capability, capability
+from capstat_core import (
+    DEFAULT_NELSON_RULES,
+    NELSON_RULES,
+    Caveat,
+    analyze_capability,
+    capability,
+    nelson_rules,
+)
 from capstat_core.control_charts import (
     ChartPair,
     i_mr_chart,
@@ -240,6 +247,10 @@ def _cmd_chart(args: argparse.Namespace, out: Any) -> int:
     name = picked.name
     pair, cut = _chart_for(picked, args)
     notes = notes + cut
+    # The switched-on run rules count towards the verdict, as on the web page
+    # and in the stability study (T-0104). Applied to the location chart.
+    fired = nelson_rules(pair.location, args.rules) if args.rules else ()
+    in_control = pair.in_control and not fired
 
     if args.json:
         print(
@@ -247,7 +258,13 @@ def _cmd_chart(args: argparse.Namespace, out: Any) -> int:
                 {
                     "column": name,
                     "phase": pair.phase,
-                    "in_control": pair.in_control,
+                    "in_control": in_control,
+                    "limits_in_control": pair.in_control,
+                    "rules": list(args.rules),
+                    "rule_violations": [
+                        {"rule": v.rule, "point": v.point, "window": list(v.window)}
+                        for v in fired
+                    ],
                     "location": {
                         "name": pair.location.name,
                         "violations": list(pair.location.violations),
@@ -266,7 +283,7 @@ def _cmd_chart(args: argparse.Namespace, out: Any) -> int:
             file=out,
         )
     else:
-        state = "in control" if pair.in_control else "OUT OF CONTROL"
+        state = "in control" if in_control else "OUT OF CONTROL"
         print(
             f"Column {name!r} — {pair.location.name} / {pair.dispersion.name}, "
             f"Phase {pair.phase}: {state}",
@@ -279,14 +296,35 @@ def _cmd_chart(args: argparse.Namespace, out: Any) -> int:
             # appear under two numbers in one report -- see TASK.md T-0078.
             points = ", ".join(str(i + 1) for i in chart.violations) or "none"
             print(f"  {chart.name}, out of control at point(s): {points}", file=out)
+        rule_names = ", ".join(str(r) for r in args.rules) or "none"
+        hits = ", ".join(f"rule {v.rule} at point {v.point + 1}" for v in fired)
+        print(
+            f"  Nelson rules {rule_names} on {pair.location.name}: "
+            f"{hits or 'no signal'}",
+            file=out,
+        )
         _print_caveats(notes + list(pair.warnings), out)
 
     # A report by default; a gate only when asked. Turning "out of control" into
     # a non-zero exit unasked would make every scripted run of this command a
     # pass/fail test, which is not what a control chart is for.
-    if args.fail_on_signal and not pair.in_control:
+    if args.fail_on_signal and not in_control:
         return EXIT_SIGNAL
     return EXIT_OK
+
+
+def _rule_list(text: str) -> list[int]:
+    if text.strip().lower() == "none":
+        return []
+    try:
+        rules = sorted({int(part) for part in text.split(",") if part.strip()})
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"expected rule numbers like 1,2,3,4 or 'none', got {text!r}"
+        ) from None
+    if any(r not in NELSON_RULES for r in rules):
+        raise argparse.ArgumentTypeError("Nelson rules are numbered 1 to 8")
+    return rules
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -335,7 +373,19 @@ def build_parser() -> argparse.ArgumentParser:
     chart.add_argument(
         "--fail-on-signal",
         action="store_true",
-        help=f"exit {EXIT_SIGNAL} when the process is out of control",
+        help=(
+            f"exit {EXIT_SIGNAL} when the process is out of control: a point "
+            "beyond a limit or a signal of one of --rules"
+        ),
+    )
+    chart.add_argument(
+        "--rules",
+        type=_rule_list,
+        default=list(DEFAULT_NELSON_RULES),
+        help=(
+            "Nelson rules that count, comma-separated (default 1,2,3,4; 'none' "
+            "for the limits alone). Each rule adds false alarms."
+        ),
     )
     chart.set_defaults(run=_cmd_chart)
 

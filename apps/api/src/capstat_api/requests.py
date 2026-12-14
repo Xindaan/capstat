@@ -124,6 +124,9 @@ class StabilityRequest(_Request):
     """Time-ordered readings of one master: 1-D individuals or 2-D subgroups."""
 
     measurements: list[float] | list[list[float]] = Field(min_length=2)
+    # The Nelson rules that count towards the verdict (T-0104); [] judges by
+    # the control limits alone.
+    rules: list[int] = Field(default_factory=lambda: [1, 2, 3, 4])
 
 
 class GageRRRequest(_Request):

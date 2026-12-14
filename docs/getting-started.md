@@ -67,7 +67,8 @@ uv run capstat capability examples/shaft-diameter.csv \
 ```
 
 Same parser as `/ingest`, same core, no server and no browser. `--json` for a
-script; `capstat chart --fail-on-signal` exits 3 when the process signals.
+script; `capstat chart --fail-on-signal` exits 3 when the process signals --
+a point beyond a limit or a Nelson rule 1-4 run (`--rules` changes the set).
 
 ## Run the API
 

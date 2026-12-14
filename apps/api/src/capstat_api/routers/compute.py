@@ -156,7 +156,7 @@ def compute_linearity(req: LinearityRequest) -> LinearityReportOut:
 @router.post("/stability", response_model=StabilityReportOut)
 def compute_stability(req: StabilityRequest) -> StabilityReportOut:
     with core_errors():
-        result = stability(req.measurements)
+        result = stability(req.measurements, rules=req.rules)
     return StabilityReportOut.model_validate(result)
 
 

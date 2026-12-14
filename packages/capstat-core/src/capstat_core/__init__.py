@@ -97,6 +97,7 @@ from capstat_core.robust import (
     winsorized_mean,
 )
 from capstat_core.rules import (
+    DEFAULT_NELSON_RULES,
     NELSON_RULES,
     WESTERN_ELECTRIC_RULES,
     RuleViolation,
@@ -129,6 +130,7 @@ __all__ = [
     "B4",
     "D3",
     "D4",
+    "DEFAULT_NELSON_RULES",
     "E2",
     "MAD_NORMAL_CONSISTENCY",
     "NELSON_RULES",

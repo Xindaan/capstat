@@ -118,6 +118,33 @@ run rather than just its last point.
     These rates are simulated in capstat's own test suite, not quoted from a
     textbook.
 
+### The default: Nelson 1-4
+
+Wherever capstat gives a single verdict -- the web badge, `stability()`, the
+CLI's `chart` command and its `--fail-on-signal` exit code -- it applies Nelson
+rules 1-4 on the individuals (or means) chart on top of the limits of both
+charts. The set can be changed everywhere: the rule picker on the page,
+`stability(..., rules=...)`, `"rules"` in the `/compute/stability` request and
+`--rules 1,2` (or `--rules none`) on the command line.
+
+The price is false alarms, and per *study* it is higher than the per-point rates
+above suggest, because a study looks at every point and at both charts. Share of
+perfectly stable I-MR studies (normal data, Phase I limits estimated from the
+same data) that end with a verdict other than "in control":
+
+| Readings | Limits only (I and MR chart) | Limits + Nelson 1-4 |
+|---------:|-----------------------------:|--------------------:|
+| 25       | 20 %                         | 26 %                |
+| 50       | 37 %                         | 49 %                |
+| 100      | 63 %                         | 77 %                |
+
+4,000 simulated studies per row (seed 20261214), so each figure is good to about
+one percentage point. Two things follow. A single signal on a long series is
+expected even when nothing changed: it is a reason to look at the chart, not
+proof of a cause. And most of the alarms come from the limits themselves --
+mostly the moving-range chart -- not from the run rules; switching the rules
+off buys less quiet than it seems.
+
 **The two standards disagree, and that is useful.** Western Electric rule 4
 fires on **eight** consecutive points on one side; Nelson's rule 2 needs
 **nine**. A run of exactly eight fires one and not the other — which is exactly

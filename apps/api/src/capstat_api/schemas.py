@@ -352,6 +352,8 @@ class LinearityReportOut(_CoreModel):
 
 class StabilityReportOut(_CoreModel):
     chart: ChartPairOut
+    rules: list[int]
+    rule_violations: list[RuleViolationOut]
     warnings: list[CaveatField]
     stable: bool
 

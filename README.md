@@ -456,8 +456,9 @@ Warnings:
 Those are the figures on this page and in the screenshots — the CLI reads files
 through the same parser as `/ingest` and calls the same core, so a decimal comma
 or a Box-Cox decision cannot come out differently here. `--json` gives the same
-report for a script. `chart --fail-on-signal` exits 3 when the process signals,
-which is opt-in: a control chart is a report, not a pass/fail test, unless you
+report for a script. `chart --fail-on-signal` exits 3 when the process signals
+(a point beyond a limit or a Nelson rule 1-4 run, as on the web page; `--rules`
+changes the set), which is opt-in: a control chart is a report, not a pass/fail test, unless you
 say otherwise. Bad input exits 2 with the core's own message.
 
 ## HTTP API
