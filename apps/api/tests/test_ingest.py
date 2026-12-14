@@ -742,6 +742,8 @@ def test_a_placeholder_does_not_excuse_a_word_in_a_german_column(
         ("-2,5e2", -250.0),
         ("1 234,5", 1234.5),
         ("1" + chr(0xA0) + "234,5", 1234.5),
+        # French exports separate thousands with a narrow no-break space (T-0122).
+        ("1" + chr(0x202F) + "234,5", 1234.5),
         ("1.234.567,8", 1234567.8),
     ],
 )

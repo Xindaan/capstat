@@ -33,11 +33,16 @@ class UnsupportedFile(ValueError):
 _CANDIDATE_DELIMITERS = ",;\t|"
 _DELIMITER_NAMES = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a pipe"}
 
-# 9,71 and 1.234,56 -- a decimal comma, with optional thousands dots (or spaces,
-# which German and French exports use), a sign and an exponent. Anchored, so
-# "a,b" and "1,2,3" do not match and are left as the text they are.
+# What may separate thousands in a decimal-comma number: a dot, a space, a
+# no-break space, and the narrow no-break space French exports write (T-0122).
+# One character class for the match and for the repair, so they cannot drift.
+_THOUSANDS_SEPARATORS = "[. \u00a0\u202f]"
+
+# 9,71 and 1.234,56 -- a decimal comma, with optional thousands separators, a
+# sign and an exponent. Anchored, so "a,b" and "1,2,3" do not match and are
+# left as the text they are.
 _DECIMAL_COMMA = re.compile(
-    r"^[+-]?\d+(?:[. \u00a0]\d{3})*,\d+(?:[eE][+-]?\d+)?$",
+    rf"^[+-]?\d+(?:{_THOUSANDS_SEPARATORS}\d{{3}})*,\d+(?:[eE][+-]?\d+)?$",
 )
 
 # What a German spreadsheet puts where a reading is missing. pandas already
@@ -216,7 +221,7 @@ def repair_decimal_commas(frame: pd.DataFrame) -> tuple[list[str], list[str]]:
         frame[name] = pd.to_numeric(
             series.astype(str)
             .str.strip()
-            .str.replace(r"[. \u00a0]", "", regex=True)
+            .str.replace(_THOUSANDS_SEPARATORS, "", regex=True)
             .str.replace(",", ".", regex=False),
             errors="coerce",
         )
