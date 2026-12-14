@@ -295,6 +295,8 @@ class GageRRReportOut(_CoreModel):
     # client. Null when there is no measurement variation to judge, which is not
     # the same as "good" (T-0058).
     verdict: GageRRVerdict | None
+    # The same band read from %Tolerance; null without a tolerance (MSA-1).
+    verdict_tolerance: GageRRVerdict | None
     ndc_adequate: bool | None
 
 

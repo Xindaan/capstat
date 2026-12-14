@@ -842,6 +842,8 @@ export interface components {
             var_total: number;
             /** Verdict */
             verdict: ("good" | "marginal" | "unacceptable") | null;
+            /** Verdict Tolerance */
+            verdict_tolerance: ("good" | "marginal" | "unacceptable") | null;
             /** Warnings */
             warnings: components["schemas"]["CaveatOut"][];
         };

@@ -33,6 +33,7 @@ const REPORT = {
   pct_tolerance_gage_rr: null,
   ndc: 4,
   verdict: "unacceptable",
+  verdict_tolerance: null,
   ndc_adequate: false,
   warnings: [
     {
@@ -221,6 +222,34 @@ test("the card colours follow the verdict the API states, not a local threshold"
 
   const ndc = page.getByText("ndc", { exact: true }).locator("..");
   await expect(ndc.locator(".text-red-600")).toBeVisible();
+});
+
+test("a tolerance that was asked for is shown and judged (MSA-1)", async ({
+  page,
+}) => {
+  // Good against the parts in the study, unacceptable against the
+  // specification: the card must not sit silently under a green headline.
+  await page.route("**/compute/gage-rr", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...REPORT,
+        tolerance: 1.9,
+        pct_study_var_gage_rr: 8.0,
+        pct_tolerance_gage_rr: 31.0,
+        verdict: "good",
+        verdict_tolerance: "unacceptable",
+      }),
+    }),
+  );
+
+  await gotoReady(page, "/gage-rr");
+  await page.getByRole("button", { name: "Compute" }).click();
+
+  const tol = page.getByText("% Tolerance (GRR)").locator("..");
+  await expect(tol).toContainText("31.0%");
+  await expect(tol.locator(".text-red-600")).toBeVisible();
 });
 
 test("a gage with nothing to judge is not painted green", async ({ page }) => {

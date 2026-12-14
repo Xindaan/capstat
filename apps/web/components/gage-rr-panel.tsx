@@ -602,11 +602,23 @@ function Report({ result }: { result: GageRRReport }) {
           tone={adequacyTone(result.ndc_adequate)}
           emphasize
         />
-        <Card
-          label="% Contribution (GRR)"
-          value={fmt(result.pct_contribution_gage_rr, 2)}
-          suffix="%"
-        />
+        {result.pct_tolerance_gage_rr != null ? (
+          // Asked for, so shown and judged: a gage "good" against the parts in
+          // the study can be unacceptable against the specification (MSA-1).
+          <Card
+            label="% Tolerance (GRR)"
+            value={fmt(result.pct_tolerance_gage_rr, 1)}
+            suffix="%"
+            tone={verdictTone(result.verdict_tolerance)}
+            emphasize
+          />
+        ) : (
+          <Card
+            label="% Contribution (GRR)"
+            value={fmt(result.pct_contribution_gage_rr, 2)}
+            suffix="%"
+          />
+        )}
         <Card
           label="Method"
           value={result.method === "anova" ? "ANOVA" : "Avg & range"}

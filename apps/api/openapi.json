@@ -1518,6 +1518,22 @@
             ],
             "title": "Verdict"
           },
+          "verdict_tolerance": {
+            "anyOf": [
+              {
+                "enum": [
+                  "good",
+                  "marginal",
+                  "unacceptable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Tolerance"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/CaveatOut"
@@ -1554,6 +1570,7 @@
           "pct_tolerance_gage_rr",
           "ndc",
           "verdict",
+          "verdict_tolerance",
           "ndc_adequate"
         ],
         "title": "GageRRReportOut",

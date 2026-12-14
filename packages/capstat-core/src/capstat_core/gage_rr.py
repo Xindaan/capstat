@@ -252,11 +252,30 @@ class GageRRReport:
             # falling through would return "unacceptable" instead, because every
             # comparison against nan is False.
             return None
-        if pct <= GRR_GOOD_AT_OR_BELOW:
-            return "good"
-        if pct <= GRR_MARGINAL_AT_OR_BELOW:
-            return "marginal"
-        return "unacceptable"
+        return _band(pct)
+
+    @property
+    def verdict_tolerance(self) -> GageRRVerdict | None:
+        """The same AIAG band, read from %Tolerance instead of %Study Variation.
+
+        ``None`` when no tolerance was given or there is no measurement
+        variation. A gage can be "good" against the parts in the study and
+        "unacceptable" against the specification it has to police -- a narrow
+        part sample makes %Study Variation look small -- so a report that asked
+        for a tolerance states both (MSA-1).
+        """
+        pct = self.pct_tolerance_gage_rr
+        if pct is None or self.var_gage_rr <= 0.0:
+            return None
+        return _band(pct)
+
+
+def _band(pct: float) -> GageRRVerdict:
+    if pct <= GRR_GOOD_AT_OR_BELOW:
+        return "good"
+    if pct <= GRR_MARGINAL_AT_OR_BELOW:
+        return "marginal"
+    return "unacceptable"
 
 
 def _check_parameters(tolerance: float | None, study_var_multiplier: float) -> None:
@@ -580,6 +599,27 @@ def _with_verdict_warnings(report: GageRRReport) -> GageRRReport:
                 f"gage R&R is {report.pct_study_var_gage_rr:.1f}% of study variation "
                 f"({GRR_GOOD_AT_OR_BELOW:g}-{GRR_MARGINAL_AT_OR_BELOW:g}%): the "
                 "measurement system is marginal",
+            )
+        )
+    tolerance_verdict = report.verdict_tolerance
+    if tolerance_verdict in ("marginal", "unacceptable"):
+        pct_tol = report.pct_tolerance_gage_rr
+        band = (
+            f"> {GRR_MARGINAL_AT_OR_BELOW:g}%"
+            if tolerance_verdict == "unacceptable"
+            else f"{GRR_GOOD_AT_OR_BELOW:g}-{GRR_MARGINAL_AT_OR_BELOW:g}%"
+        )
+        out.append(
+            Caveat(
+                f"gage-rr.tolerance-{tolerance_verdict}",
+                f"gage R&R is {pct_tol:.1f}% of the tolerance ({band}): against "
+                f"the specification the measurement system is {tolerance_verdict}"
+                + (
+                    ", whatever %Study Variation says -- a narrow sample of parts "
+                    "makes that ratio look better than the gage is"
+                    if verdict != tolerance_verdict
+                    else ""
+                ),
             )
         )
     if report.ndc_adequate is False:

@@ -216,6 +216,54 @@ def test_good_gage_earns_no_verdict_warning() -> None:
     )
 
 
+def _good_against_study_variation() -> np.ndarray:
+    part_base = np.array([10.0, 20.0, 30.0, 40.0, 50.0, 60.0])
+    noise = np.array([-0.01, 0.0, 0.01])
+    data = np.empty((6, 3, 3))
+    for i in range(6):
+        for j in range(3):
+            data[i, j, :] = part_base[i] + noise
+    return data
+
+
+@pytest.mark.parametrize("method", ["anova", "average_range"])
+@pytest.mark.parametrize(
+    ("pct_tol", "expected"),
+    [(5.0, "good"), (10.0, "good"), (20.0, "marginal"), (31.0, "unacceptable")],
+)
+def test_a_tolerance_is_judged_too_not_only_computed(
+    method: str, pct_tol: float, expected: str
+) -> None:
+    """MSA-1: %Tolerance was computed and never judged, so a P/T of 31 % sat
+    under a "good" verdict read from %Study Variation alone."""
+    data = _good_against_study_variation()
+    probe = gage_rr(data) if method == "anova" else gage_rr_range(data)
+    tolerance = 100.0 * 6.0 * math.sqrt(probe.var_gage_rr) / pct_tol
+    report = (
+        gage_rr(data, tolerance=tolerance)
+        if method == "anova"
+        else gage_rr_range(data, tolerance=tolerance)
+    )
+    assert report.verdict == "good"
+    assert report.pct_tolerance_gage_rr == pytest.approx(pct_tol)
+    assert report.verdict_tolerance == expected
+    codes = {w.code for w in report.warnings}
+    if expected == "good":
+        assert not any(c.startswith("gage-rr.tolerance") for c in codes)
+    else:
+        assert f"gage-rr.tolerance-{expected}" in codes
+        [note] = [
+            w for w in report.warnings if w.code == f"gage-rr.tolerance-{expected}"
+        ]
+        assert "whatever %Study Variation says" in note
+
+
+def test_no_tolerance_means_no_tolerance_verdict() -> None:
+    assert gage_rr(_good_against_study_variation()).verdict_tolerance is None
+    # A perfect gage has nothing to judge against a tolerance either.
+    assert gage_rr(np.full((3, 3, 3), 5.0), tolerance=1.0).verdict_tolerance is None
+
+
 def test_no_variation_at_all_gives_nan_percentages_not_a_crash() -> None:
     # Every measurement identical -> total variance is zero. The percentages are
     # genuinely undefined (0/0) and must be nan, not a ZeroDivisionError.
