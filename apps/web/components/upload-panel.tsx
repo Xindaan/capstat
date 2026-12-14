@@ -34,8 +34,13 @@ export function UploadPanel({
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
+  // Numbers the uploads, as `startRun` in lib/use-computation.ts numbers runs:
+  // only the newest may write, so a slow earlier upload cannot replace a later
+  // one, and a reset discards whatever is still in flight (T-0124).
+  const runs = useRef(0);
 
   const upload = useCallback(async (file: File) => {
+    const mine = ++runs.current;
     setSelected(null);
     setStatus({ kind: "uploading", filename: file.name });
     const outcome = await callApi(
@@ -46,6 +51,7 @@ export function UploadPanel({
       // whole error path; now only the sentence differs.
       "Could not reach the API. Is it running on the configured URL?",
     );
+    if (mine !== runs.current) return; // a newer upload or a reset owns the panel
     if (!outcome.ok) {
       setStatus({ kind: "error", message: outcome.message });
       return;
@@ -80,6 +86,7 @@ export function UploadPanel({
   );
 
   const reset = useCallback(() => {
+    runs.current += 1;
     setStatus({ kind: "idle" });
     setSelected(null);
     if (inputRef.current) inputRef.current.value = "";

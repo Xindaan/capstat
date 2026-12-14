@@ -715,6 +715,47 @@ test("a failed run-rule request is reported, not rendered as a clean chart", asy
   await expect(page.getByText(/No Nelson run-rule violations/)).toHaveCount(0);
 });
 
+test("a slow first upload cannot replace a later one", async ({ page }) => {
+  // The panel kept one bare status, so whichever response arrived last won --
+  // the older file's when it was the slower one (T-0124). The input is
+  // disabled while a file is ingested; setInputFiles stands in for any path
+  // that still delivers a second file.
+  let requests = 0;
+  await page.route("**/ingest", async (r) => {
+    const mine = ++requests;
+    if (mine === 1) await new Promise((res) => setTimeout(res, 1500));
+    const name = mine === 1 ? "older_column" : "newer_column";
+    await r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...INGEST,
+        columns: [{ ...INGEST.columns[0], name }],
+        warnings: [],
+        ignored_columns: [],
+      }),
+    });
+  });
+
+  await gotoReady(page, "/");
+  const input = page.locator('input[type="file"]');
+  const csv = (name: string) => ({
+    name,
+    mimeType: "text/csv",
+    buffer: Buffer.from("x\n1\n"),
+  });
+  await input.setInputFiles(csv("older.csv"));
+  await expect(page.getByText("Ingesting older.csv…")).toBeVisible();
+  await input.setInputFiles(csv("newer.csv"));
+  await expect(page.getByText(/Parsed newer\.csv/)).toBeVisible();
+
+  // Past the slow response: the newer file is still the one on screen.
+  await page.waitForTimeout(2000);
+  expect(requests).toBe(2);
+  await expect(page.getByText(/Parsed newer\.csv/)).toBeVisible();
+  await expect(page.getByText(/older/)).toHaveCount(0);
+});
+
 test("a run-rule signal makes the chart out of control even inside the limits", async ({
   page,
 }) => {
