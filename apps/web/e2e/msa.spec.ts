@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { test, expect } from "./fixtures";
 
-import { gotoReady } from "./support";
+import { answerLate, gotoReady } from "./support";
 
 // Faithful-shaped responses for the three MSA endpoints. The panels are
 // pre-filled, so a single click on each posts real data.
@@ -251,4 +251,46 @@ test("an msa study saves all three panels and loads them back", async ({
   await expect(
     page.getByLabel("Stability study").getByLabel("Readings"),
   ).toHaveValue("5, 6, 7");
+});
+
+// T-0101: a result belongs to the inputs it was computed from.
+test.describe("results follow their inputs", () => {
+  test("bias: an edited reading or reference clears the verdict and says why", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await gotoReady(page, "/msa");
+    const panel = page.getByLabel("Bias study");
+    const verdict = panel.getByText("Not detected");
+    await panel.getByRole("button", { name: "Compute bias" }).click();
+    await expect(verdict).toBeVisible();
+
+    const readings = panel.getByRole("textbox", { name: "Readings" });
+    const original = await readings.inputValue();
+    await readings.fill("36.1, 35.9, 36.0");
+    await expect(verdict).toHaveCount(0);
+    await expect(panel.getByTestId("stale-note")).toBeVisible();
+
+    // Back to the inputs it was computed from: it is their result again.
+    await readings.fill(original);
+    await expect(verdict).toBeVisible();
+    await expect(panel.getByTestId("stale-note")).toHaveCount(0);
+
+    await panel.getByLabel("Reference", { exact: true }).fill("36.5");
+    await expect(verdict).toHaveCount(0);
+  });
+
+  test("bias: an answer that arrives after an edit stays away (WEB-27)", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await answerLate(page, "**/compute/bias", BIAS);
+    await gotoReady(page, "/msa");
+    const panel = page.getByLabel("Bias study");
+    await panel.getByRole("button", { name: "Compute bias" }).click();
+    await panel.getByLabel("Reference", { exact: true }).fill("37");
+
+    await expect(panel.getByTestId("stale-note")).toBeVisible();
+    await expect(panel.getByText("Not detected")).toHaveCount(0);
+  });
 });

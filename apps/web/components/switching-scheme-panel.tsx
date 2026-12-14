@@ -9,6 +9,8 @@ import {
 } from "@/lib/api-client";
 import { ErrorAlert } from "./error-alert";
 import { callApi } from "@/lib/call-api";
+import { useComputation } from "@/lib/use-computation";
+import { StaleNote } from "./stale-note";
 
 // Thirteen lots that exercise both transitions: two non-acceptable four apart
 // tighten the scheme at lot 6, and five consecutive acceptable lots earn normal
@@ -35,12 +37,6 @@ function parseAcceptanceNumber(text: string): number | null | undefined {
   if (trimmed === "") return null;
   return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
 }
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; history: SchemeHistory }
-  | { kind: "error"; message: string };
 
 /** A/R, ticks, or 0/1 — whatever the inspector's notes actually look like. */
 function parseOutcomes(text: string): boolean[] | null {
@@ -80,7 +76,6 @@ export function SwitchingSchemePanel({
   const [text, setText] = useState(initial.outcomes);
   const [authorised, setAuthorised] = useState(initial.authorised);
   const [acText, setAcText] = useState(initial.acceptanceNumber);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   useEffect(() => {
     onInputsChange?.({ outcomes: text, authorised, acceptanceNumber: acText });
@@ -89,31 +84,33 @@ export function SwitchingSchemePanel({
   const outcomes = parseOutcomes(text);
   const acceptanceNumber = parseAcceptanceNumber(acText);
   const valid = outcomes != null && acceptanceNumber !== undefined;
+
+  // The history is shown only for the series, the authorisation and the
+  // acceptance number it was computed from (T-0101).
+  const { status, stale, run } = useComputation<SchemeHistory>(
+    valid ? JSON.stringify({ outcomes, authorised, acceptanceNumber }) : null,
+  );
   const busy = status.kind === "computing";
 
   const compute = async () => {
     if (outcomes == null || acceptanceNumber === undefined) return;
-    setStatus({ kind: "computing" });
-    const outcome = await callApi(
-      () =>
-        switchingRules(
-          outcomes.map((accepted) => ({
-            accepted,
-            accepted_at_tighter_aql: null,
-          })),
-          authorised,
-          acceptanceNumber,
-        ),
-      "The series could not be judged.",
+    await run(() =>
+      callApi(
+        () =>
+          switchingRules(
+            outcomes.map((accepted) => ({
+              accepted,
+              accepted_at_tighter_aql: null,
+            })),
+            authorised,
+            acceptanceNumber,
+          ),
+        "The series could not be judged.",
+      ),
     );
-    if (!outcome.ok) {
-      setStatus({ kind: "error", message: outcome.message });
-      return;
-    }
-    setStatus({ kind: "done", history: outcome.data });
   };
 
-  const history = status.kind === "done" ? status.history : null;
+  const history = status.kind === "done" ? status.result : null;
 
   return (
     <section className="flex flex-col gap-6" aria-label="Switching rules">
@@ -183,6 +180,8 @@ export function SwitchingSchemePanel({
           </span>
         )}
       </div>
+
+      <StaleNote show={stale} />
 
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 

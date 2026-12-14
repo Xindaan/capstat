@@ -14,12 +14,14 @@ import {
   type SamplingPlanInput,
   type SamplingPlanReport,
 } from "@/lib/api-client";
-import { callApi } from "@/lib/call-api";
+import { callApi, type ApiOutcome } from "@/lib/call-api";
 import { readCount, readDecimal } from "@/lib/numbers";
+import { useComputation } from "@/lib/use-computation";
 
 import { OcCurveChart } from "./oc-curve-chart";
 import { ErrorAlert } from "./error-alert";
 import { NumericInput } from "./numeric-input";
+import { StaleNote } from "./stale-note";
 
 // The AccSamplingDesign vignette's worked example: 1 % acceptable at 2 %
 // producer's risk, 5 % rejectable at 15 % consumer's risk. It designs to
@@ -51,11 +53,11 @@ const EXAMPLE: SamplingPlanInputs = {
 
 export const EXAMPLE_PLAN_INPUTS = EXAMPLE;
 
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; report: SamplingPlanReport; curve: OCCurve }
-  | { kind: "error"; message: string };
+/** What one "Design" / "Judge" produces: the report and its OC curve. */
+interface Judged {
+  report: SamplingPlanReport;
+  curve: OCCurve;
+}
 
 function fmt(v: number | null | undefined, d = 4): string {
   return v == null || Number.isNaN(v) ? "—" : v.toFixed(d);
@@ -65,9 +67,15 @@ function pct(v: number | null | undefined, d = 2): string {
   return v == null || Number.isNaN(v) ? "—" : (v * 100).toFixed(d);
 }
 
-/** A risk is comfortable, borderline, or bad — never an inline conditional. */
-function riskTone(risk: number | null, allowed: number): string {
-  if (risk == null || Number.isNaN(risk)) return "text-muted";
+/**
+ * A risk is comfortable, borderline, or bad — never an inline conditional.
+ * With no target to judge against (the field is empty or unreadable) it is not
+ * coloured at all; it used to fall back to a hidden 5 % / 10 % (T-0101).
+ */
+function riskTone(risk: number | null, allowed: number | null): string {
+  if (risk == null || Number.isNaN(risk) || allowed == null) {
+    return "text-muted";
+  }
   if (risk <= allowed) return "text-emerald-700 dark:text-emerald-400";
   if (risk <= allowed * 1.5) return "text-amber-700 dark:text-amber-400";
   return "text-red-600 dark:text-red-400";
@@ -119,9 +127,6 @@ export function AcceptanceSamplingPanel({
   const [acceptText, setAcceptText] = useState(initial.acceptanceNumber);
   const [model, setModel] = useState<SamplingModel>(initial.model);
   const [defectivesText, setDefectivesText] = useState(initial.defectives);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [decision, setDecision] = useState<LotDecision | null>(null);
-  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   useEffect(() => {
     onInputsChange?.({
@@ -169,7 +174,33 @@ export function AcceptanceSamplingPanel({
   const canDesign = levelsOrdered && risksValid && lotValid;
   const planValid = sampleSize != null && acceptanceNumber != null;
   const canEvaluate = planValid && levelsOrdered && lotValid;
+
+  // Everything the report is computed from -- and judged against, for the risk
+  // cards' colours. The report is shown only while this still matches the
+  // inputs it was computed for (T-0101; lib/use-computation.ts).
+  const reportKeyOf = (n: number | null, ac: number | null) =>
+    JSON.stringify({
+      aql,
+      ltpd,
+      producerRisk,
+      consumerRisk,
+      lotSize,
+      model,
+      sampleSize: n,
+      acceptanceNumber: ac,
+    });
+  const reportKey = canEvaluate
+    ? reportKeyOf(sampleSize, acceptanceNumber)
+    : null;
+  const { status, stale, run } = useComputation<Judged>(reportKey);
   const busy = status.kind === "computing";
+
+  // The lot decision is a result of the report AND the defectives count.
+  const decisionKey =
+    status.kind === "done" && defectives != null
+      ? JSON.stringify({ reportKey, defectives })
+      : null;
+  const decisionRun = useComputation<LotDecision>(decisionKey);
 
   const plan = planValid
     ? {
@@ -179,82 +210,90 @@ export function AcceptanceSamplingPanel({
       }
     : null;
 
-  const fail = (message: string) => setStatus({ kind: "error", message });
+  /** The report and the OC curve for one plan, as one outcome. */
+  const judge = async (
+    judged: { sample_size: number; acceptance_number: number },
+    aqlNow: number,
+    ltpdNow: number,
+    lot: number | null,
+    failure: string,
+    curveFailure: string,
+  ): Promise<ApiOutcome<Judged>> => {
+    // Picked by name, not spread: `judged` may be the API's own plan, which
+    // carries `rejection_number` and would be refused (T-0099).
+    const withLot = {
+      sample_size: judged.sample_size,
+      acceptance_number: judged.acceptance_number,
+      lot_size: lot,
+    };
+    const [evaluated, curved] = await Promise.all([
+      callApi(
+        () => evaluateSamplingPlan(withLot, aqlNow, ltpdNow, model),
+        failure,
+      ),
+      callApi(() => samplingOcCurve(withLot, model), curveFailure),
+    ]);
+    if (!evaluated.ok) return evaluated;
+    if (!curved.ok) return curved;
+    return { ok: true, data: { report: evaluated.data, curve: curved.data } };
+  };
 
   const evaluate = async () => {
     if (plan == null || aql == null || ltpd == null) return;
-    setStatus({ kind: "computing" });
-    setDecision(null);
-    setDecisionError(null);
-    const [evaluated, curved] = await Promise.all([
-      callApi(
-        () => evaluateSamplingPlan(plan, aql, ltpd, model),
+    await run(() =>
+      judge(
+        plan,
+        aql,
+        ltpd,
+        lotSize,
         "The plan could not be judged.",
-      ),
-      callApi(
-        () => samplingOcCurve(plan, model),
         "The OC curve could not be drawn.",
       ),
-    ]);
-    if (!evaluated.ok) {
-      fail(evaluated.message);
-      return;
-    }
-    if (!curved.ok) {
-      fail(curved.message);
-      return;
-    }
-    setStatus({ kind: "done", report: evaluated.data, curve: curved.data });
+    );
   };
 
   const design = async () => {
     if (!canDesign || aql == null || ltpd == null) return;
     if (producerRisk == null || consumerRisk == null) return;
-    setStatus({ kind: "computing" });
-    setDecision(null);
-    setDecisionError(null);
-    const plan_ = await callApi(
-      () =>
-        designSamplingPlan({
+    // The plan is only known once the API has designed it, so the result is
+    // filed under the key of the designed plan -- which is also what the live
+    // fields read once n and Ac have been filled in below.
+    await run(
+      async () => {
+        const designed = await callApi(
+          () =>
+            designSamplingPlan({
+              aql,
+              ltpd,
+              producerRisk,
+              consumerRisk,
+              model,
+              lotSize,
+            }),
+          "No plan could be designed.",
+        );
+        if (!designed.ok) return designed;
+        const judged = await judge(
+          designed.data,
           aql,
           ltpd,
-          producerRisk,
-          consumerRisk,
-          model,
           lotSize,
-        }),
-      "No plan could be designed.",
+          "The designed plan could not be judged.",
+          "The designed plan could not be judged.",
+        );
+        // Filled in only once the whole result exists. Doing it earlier moved
+        // the live key while the request was still running, so a failure after
+        // the design step would have been filed under inputs that had already
+        // changed and never been shown.
+        if (judged.ok) {
+          setSampleText(String(designed.data.sample_size));
+          setAcceptText(String(designed.data.acceptance_number));
+        }
+        return judged;
+      },
+      (r) =>
+        reportKeyOf(r.report.plan.sample_size, r.report.plan.acceptance_number),
     );
-    if (!plan_.ok) {
-      fail(plan_.message);
-      return;
-    }
-    setSampleText(String(plan_.data.sample_size));
-    setAcceptText(String(plan_.data.acceptance_number));
-    const designed = {
-      sample_size: plan_.data.sample_size,
-      acceptance_number: plan_.data.acceptance_number,
-      lot_size: lotSize,
-    };
-    const [evaluated, curved] = await Promise.all([
-      callApi(
-        () => evaluateSamplingPlan(designed, aql, ltpd, model),
-        "The designed plan could not be judged.",
-      ),
-      callApi(
-        () => samplingOcCurve(designed, model),
-        "The designed plan could not be judged.",
-      ),
-    ]);
-    if (!evaluated.ok) {
-      fail(evaluated.message);
-      return;
-    }
-    if (!curved.ok) {
-      fail(curved.message);
-      return;
-    }
-    setStatus({ kind: "done", report: evaluated.data, curve: curved.data });
   };
 
   /**
@@ -266,26 +305,28 @@ export function AcceptanceSamplingPanel({
    * the click returned silently while the button stayed enabled (T-0061). The
    * decision belongs to the plan on screen; taking it from the report also
    * means there is no null case left to fall through.
+   *
+   * A failed decision is reported beside the Decide box, never as the panel's
+   * error: it says nothing about the plan, so it must not replace the report
+   * the user is reading (T-0099).
    */
   const decide = async (judged: SamplingPlan) => {
     if (defectives == null) return;
-    setDecisionError(null);
-    const outcome = await callApi(
-      () => inspectLot(asPlanInput(judged), defectives, model),
-      "The lot could not be judged.",
+    await decisionRun.run(() =>
+      callApi(
+        () => inspectLot(asPlanInput(judged), defectives, model),
+        "The lot could not be judged.",
+      ),
     );
-    if (!outcome.ok) {
-      // Its own message, beside the Decide box: a failed decision says nothing
-      // about the plan, so it must not replace the report the user is reading
-      // (the old `fail()` wiped the whole result block).
-      setDecisionError(outcome.message);
-      return;
-    }
-    setDecision(outcome.data);
   };
 
-  const report = status.kind === "done" ? status.report : null;
-  const curve = status.kind === "done" ? status.curve : null;
+  const decision =
+    decisionRun.status.kind === "done" ? decisionRun.status.result : null;
+  const decisionError =
+    decisionRun.status.kind === "error" ? decisionRun.status.message : null;
+
+  const report = status.kind === "done" ? status.result.report : null;
+  const curve = status.kind === "done" ? status.result.curve : null;
 
   return (
     <section className="flex flex-col gap-6" aria-label="Acceptance sampling">
@@ -384,6 +425,8 @@ export function AcceptanceSamplingPanel({
         )}
       </div>
 
+      <StaleNote show={stale} />
+
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 
       {report && curve && (
@@ -402,13 +445,13 @@ export function AcceptanceSamplingPanel({
               label="Producer risk"
               value={pct(report.producer_risk)}
               suffix=" %"
-              tone={riskTone(report.producer_risk, producerRisk ?? 0.05)}
+              tone={riskTone(report.producer_risk, producerRisk)}
             />
             <Card
               label="Consumer risk"
               value={pct(report.consumer_risk)}
               suffix=" %"
-              tone={riskTone(report.consumer_risk, consumerRisk ?? 0.1)}
+              tone={riskTone(report.consumer_risk, consumerRisk)}
             />
           </div>
           {/* A colour has to say what it means, on screen and on paper

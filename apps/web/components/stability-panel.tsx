@@ -7,7 +7,9 @@ import { readNumberList } from "@/lib/numbers";
 import { ControlChart } from "./control-chart";
 import { ErrorAlert } from "./error-alert";
 import { ReadingsNote } from "./numeric-input";
+import { StaleNote } from "./stale-note";
 import { callApi } from "@/lib/call-api";
+import { useComputation } from "@/lib/use-computation";
 
 // A master measured over time, with one late excursion — the gage drifting,
 // not the part.
@@ -16,12 +18,6 @@ const EXAMPLE = [
   "9.98, 10.01, 10.00, 9.99, 10.02, 9.98, 10.01, 10.00,",
   "9.99, 10.03, 10.28, 10.31",
 ].join(" ");
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; result: StabilityReport }
-  | { kind: "error"; message: string };
 
 export interface StabilityInputs {
   readings: string;
@@ -43,24 +39,21 @@ export function StabilityPanel({
   useEffect(() => {
     onInputsChange?.({ readings });
   }, [readings, onInputsChange]);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   const list = readNumberList(readings);
   const values = list.ok ? list.value.values : null;
   const valid = values != null && values.length >= 2;
 
+  // The result is shown only for the inputs it was computed from (T-0101).
+  const { status, stale, run } = useComputation<StabilityReport>(
+    valid ? JSON.stringify({ values }) : null,
+  );
+
   const compute = async () => {
     if (!valid) return;
-    setStatus({ kind: "computing" });
-    const outcome = await callApi(
-      () => stabilityStudy(values),
-      "Stability could not be computed.",
+    await run(() =>
+      callApi(() => stabilityStudy(values), "Stability could not be computed."),
     );
-    if (!outcome.ok) {
-      setStatus({ kind: "error", message: outcome.message });
-      return;
-    }
-    setStatus({ kind: "done", result: outcome.data });
   };
 
   const result = status.kind === "done" ? status.result : null;
@@ -115,6 +108,8 @@ export function StabilityPanel({
           </span>
         )}
       </div>
+
+      <StaleNote show={stale} />
 
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 

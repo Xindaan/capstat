@@ -10,7 +10,9 @@ import {
 } from "@/lib/api-client";
 import { ErrorAlert } from "./error-alert";
 import { NumericInput } from "./numeric-input";
+import { StaleNote } from "./stale-note";
 import { callApi } from "@/lib/call-api";
+import { useComputation } from "@/lib/use-computation";
 import {
   readCount,
   formatSignificant,
@@ -63,12 +65,6 @@ const OPERATOR_LABELS = "ABCDEFGH";
  * number nobody asked for.
  */
 const MAX_DIMENSION = 30;
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; result: GageRRReport }
-  | { kind: "error"; message: string };
 
 function fmt(value: number | null | undefined, digits = 4): string {
   return value == null || Number.isNaN(value) ? "—" : value.toFixed(digits);
@@ -151,7 +147,6 @@ export function GageRRPanel({
   const [grid, setGrid] = useState<string[][][]>(initial.grid);
   const [method, setMethod] = useState<GageRRMethod>(initial.method);
   const [tolerance, setTolerance] = useState(initial.tolerance);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
   // Why the last paste into the grid was refused, if it was.
   const [pasteNote, setPasteNote] = useState<string | null>(null);
 
@@ -164,7 +159,6 @@ export function GageRRPanel({
     setOperators(o);
     setTrials(t);
     setGrid((g) => resizeGrid(g, p, o, t));
-    setStatus({ kind: "idle" });
     setPasteNote(null);
   }, []);
 
@@ -260,21 +254,25 @@ export function GageRRPanel({
   const tol = tolRead.ok ? tolRead.value : null;
   const tolInvalid =
     tolerance.trim() !== "" && (!tolRead.ok || (tol != null && tol <= 0));
-  const canCompute =
-    parsed != null && !tolInvalid && status.kind !== "computing";
+  // Everything the request is built from, and so everything the result depends
+  // on: the numbers (whose shape is the study's dimensions), the method and the
+  // tolerance. A result is shown only while this still matches the one it was
+  // computed for (T-0101; lib/use-computation.ts).
+  const inputsKey =
+    parsed != null && !tolInvalid
+      ? JSON.stringify({ data: parsed, method, tolerance: tol })
+      : null;
+  const { status, stale, run } = useComputation<GageRRReport>(inputsKey);
+  const canCompute = inputsKey != null && status.kind !== "computing";
 
   const compute = async () => {
     if (parsed == null || tolInvalid) return;
-    setStatus({ kind: "computing" });
-    const outcome = await callApi(
-      () => gageRR(parsed, { method, tolerance: tol }),
-      "Gage R&R could not be computed.",
+    await run(() =>
+      callApi(
+        () => gageRR(parsed, { method, tolerance: tol }),
+        "Gage R&R could not be computed.",
+      ),
     );
-    if (!outcome.ok) {
-      setStatus({ kind: "error", message: outcome.message });
-      return;
-    }
-    setStatus({ kind: "done", result: outcome.data });
   };
 
   const result = status.kind === "done" ? status.result : null;
@@ -349,6 +347,8 @@ export function GageRRPanel({
           </span>
         )}
       </div>
+
+      <StaleNote show={stale} />
 
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 

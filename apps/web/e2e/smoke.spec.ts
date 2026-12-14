@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { test, expect } from "./fixtures";
 
-import { gotoReady } from "./support";
+import { answerLate, gotoReady } from "./support";
 
 // A seeded, roughly-normal column so the histogram and control charts have
 // something real to bin. The exact values do not matter -- the API is mocked.
@@ -883,4 +883,52 @@ test("uploading another file after choosing a subgroup size does not crash", asy
 
   await expect(page.locator('input[type="file"]')).toBeAttached();
   expect(errors).toEqual([]);
+});
+
+// T-0101: a result belongs to the inputs it was computed from.
+test.describe("results follow their inputs", () => {
+  async function upload(page: Page) {
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "sample.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("measurement\n10.0\n10.1\n"),
+    });
+  }
+
+  test("capability: an edited limit clears the indices and says why", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await gotoReady(page, "/");
+    await upload(page);
+    const panel = page.getByLabel("Capability analysis");
+    await panel.getByLabel("LSL", { exact: true }).fill("9.7");
+    await panel.getByLabel("USL", { exact: true }).fill("10.3");
+    await panel.getByRole("button", { name: "Compute capability" }).click();
+    await expect(panel.getByText("1.310")).toBeVisible();
+
+    await panel.getByLabel("USL", { exact: true }).fill("10.4");
+    await expect(panel.getByText("1.310")).toHaveCount(0);
+    await expect(panel.getByTestId("stale-note")).toBeVisible();
+    // The histogram, which draws the live limits, goes with it: no screen
+    // mixes two studies.
+    await expect(panel.locator("svg")).toHaveCount(0);
+  });
+
+  test("capability: an answer that arrives after an edit stays away (WEB-27)", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await answerLate(page, "**/compute/capability/analyze", CAPABILITY);
+    await gotoReady(page, "/");
+    await upload(page);
+    const panel = page.getByLabel("Capability analysis");
+    await panel.getByLabel("LSL", { exact: true }).fill("9.7");
+    await panel.getByLabel("USL", { exact: true }).fill("10.3");
+    await panel.getByRole("button", { name: "Compute capability" }).click();
+    await panel.getByLabel("USL", { exact: true }).fill("10.4");
+
+    await expect(panel.getByTestId("stale-note")).toBeVisible();
+    await expect(panel.getByText("1.310")).toHaveCount(0);
+  });
 });

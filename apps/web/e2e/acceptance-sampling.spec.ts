@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { test, expect } from "./fixtures";
 
-import { gotoReady, requestDuring } from "./support";
+import { answerLate, gotoReady, requestDuring } from "./support";
 
 // Faithful-shaped SamplingPlanOut / SamplingPlanReportOut / OCCurveOut /
 // LotDecisionOut. The page is pre-filled with the published example that
@@ -566,7 +566,8 @@ test("deciding a lot judges the plan on screen, not whatever is left in the fiel
   // handler read a plan rebuilt from the live inputs -- so clearing "Sample
   // size n" after judging left an enabled button that did nothing at all: no
   // request, no message, no reason. The decision belongs to the plan the report
-  // describes, which is the one the user is looking at.
+  // describes. Since T-0101 an edited plan takes the report, and with it the
+  // Decide box, off the screen, so no button is left that cannot act.
   await mockApi(page);
   await page.route("**/acceptance-sampling/inspect", (r) =>
     r.fulfill(json(DECISION)),
@@ -577,6 +578,11 @@ test("deciding a lot judges the plan on screen, not whatever is left in the fiel
   await expect(page.getByText("Decide a lot")).toBeVisible();
 
   await page.getByLabel("Sample size n").fill("");
+  await expect(
+    page.getByRole("button", { name: "Decide the lot" }),
+  ).toHaveCount(0);
+  // The plan the report was computed for: the report, and the box, are back.
+  await page.getByLabel("Sample size n").fill(String(PLAN.sample_size));
   await page.getByLabel("Defectives found in the sample").fill("2");
 
   const body = await requestDuring<{ plan?: unknown }>(
@@ -670,4 +676,43 @@ test("a control is not driven before it can listen", async ({ page }) => {
     { accepted: true, accepted_at_tighter_aql: null },
   ]);
   await expect(panel.getByLabel("Lot outcomes")).toHaveValue("A R A");
+});
+
+// T-0101: a result belongs to the inputs it was computed from.
+test.describe("results follow their inputs", () => {
+  test("an edited plan input clears the report and the lot decision", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await gotoReady(page, "/acceptance-sampling");
+    const panel = page.getByLabel("Acceptance sampling");
+    const report = panel.getByText("4 or fewer");
+    await panel.getByRole("button", { name: "Design the plan" }).click();
+    await expect(report).toBeVisible();
+    await panel.getByRole("button", { name: "Decide the lot" }).click();
+    await expect(panel.getByText("Accept", { exact: true })).toBeVisible();
+
+    // The defectives are an input of the decision, not of the report.
+    await panel.getByLabel("Defectives found in the sample").fill("9");
+    await expect(panel.getByText("Accept", { exact: true })).toHaveCount(0);
+    await expect(report).toBeVisible();
+
+    await panel.getByLabel("AQL %").fill("0.5");
+    await expect(report).toHaveCount(0);
+    await expect(panel.getByTestId("stale-note")).toBeVisible();
+  });
+
+  test("a report that arrives after an edit stays away (WEB-27)", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await answerLate(page, "**/compute/acceptance-sampling/evaluate", REPORT);
+    await gotoReady(page, "/acceptance-sampling");
+    const panel = page.getByLabel("Acceptance sampling");
+    await panel.getByRole("button", { name: "Judge this plan" }).click();
+    await panel.getByLabel("Sample size n").fill("150");
+
+    await expect(panel.getByTestId("stale-note")).toBeVisible();
+    await expect(panel.getByText("4 or fewer")).toHaveCount(0);
+  });
 });

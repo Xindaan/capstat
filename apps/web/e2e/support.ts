@@ -70,3 +70,24 @@ export async function requestDuring<T>(
   ]);
   return request.postDataJSON() as T;
 }
+
+/**
+ * Answer requests to `urlPattern` with `body`, but only after `ms` -- a slow or
+ * remote API, so a test can change the inputs while the request is out
+ * (T-0101, WEB-27). Registered after a spec's own mocks, it takes precedence.
+ */
+export async function answerLate(
+  page: Page,
+  urlPattern: string,
+  body: unknown,
+  ms = 1000,
+): Promise<void> {
+  await page.route(urlPattern, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+}

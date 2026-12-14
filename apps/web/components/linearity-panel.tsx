@@ -6,7 +6,9 @@ import { linearityStudy, type LinearityReport } from "@/lib/api-client";
 import { readDecimal, readNumberList } from "@/lib/numbers";
 import { ErrorAlert } from "./error-alert";
 import { NumericInput } from "./numeric-input";
+import { StaleNote } from "./stale-note";
 import { callApi } from "@/lib/call-api";
+import { useComputation } from "@/lib/use-computation";
 
 export interface Row {
   reference: string;
@@ -23,12 +25,6 @@ const EXAMPLE: Row[] = [
   { reference: "13", readings: "12.62, 12.67, 12.77, 12.82" },
   { reference: "15", readings: "14.29, 14.34, 14.44, 14.49" },
 ];
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; result: LinearityReport }
-  | { kind: "error"; message: string };
 
 function fmt(v: number | null | undefined, d = 4): string {
   return v == null || Number.isNaN(v) ? "—" : v.toFixed(d);
@@ -55,7 +51,6 @@ export function LinearityPanel({
   const [processVariation, setProcessVariation] = useState(
     initial.processVariation,
   );
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   useEffect(() => {
     onInputsChange?.({ rows, processVariation });
@@ -98,18 +93,19 @@ export function LinearityPanel({
   const pvInvalid = processVariation.trim() !== "" && !pvRead.ok;
   const valid = parsed != null && !pvInvalid;
 
+  // The result is shown only for the inputs it was computed from (T-0101).
+  const { status, stale, run } = useComputation<LinearityReport>(
+    valid ? JSON.stringify({ parsed, pv }) : null,
+  );
+
   const compute = async () => {
     if (!parsed || pvInvalid) return;
-    setStatus({ kind: "computing" });
-    const outcome = await callApi(
-      () => linearityStudy(parsed.references, parsed.measurements, pv),
-      "Linearity could not be computed.",
+    await run(() =>
+      callApi(
+        () => linearityStudy(parsed.references, parsed.measurements, pv),
+        "Linearity could not be computed.",
+      ),
     );
-    if (!outcome.ok) {
-      setStatus({ kind: "error", message: outcome.message });
-      return;
-    }
-    setStatus({ kind: "done", result: outcome.data });
   };
 
   const result = status.kind === "done" ? status.result : null;
@@ -203,6 +199,8 @@ export function LinearityPanel({
           </span>
         )}
       </div>
+
+      <StaleNote show={stale} />
 
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 

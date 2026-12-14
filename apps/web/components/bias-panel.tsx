@@ -6,15 +6,11 @@ import { biasStudy, type BiasReport } from "@/lib/api-client";
 import { readDecimal, readNumberList } from "@/lib/numbers";
 import { ErrorAlert } from "./error-alert";
 import { NumericInput, ReadingsNote } from "./numeric-input";
+import { StaleNote } from "./stale-note";
 import { callApi } from "@/lib/call-api";
+import { useComputation } from "@/lib/use-computation";
 
 const EXAMPLE = "36.1, 35.9, 36.0, 36.05, 35.95, 36.2, 35.85, 36.0, 36.1, 35.9";
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; result: BiasReport }
-  | { kind: "error"; message: string };
 
 function fmt(v: number | null | undefined, d = 4): string {
   return v == null || Number.isNaN(v) ? "—" : v.toFixed(d);
@@ -43,7 +39,6 @@ export function BiasPanel({
   useEffect(() => {
     onInputsChange?.({ readings, reference });
   }, [readings, reference, onInputsChange]);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   const list = readNumberList(readings);
   const values = list.ok ? list.value.values : null;
@@ -51,18 +46,16 @@ export function BiasPanel({
   const ref = refRead.ok ? refRead.value : null;
   const valid = values != null && values.length >= 2 && ref != null;
 
+  // The result is shown only for the inputs it was computed from (T-0101).
+  const { status, stale, run } = useComputation<BiasReport>(
+    valid ? JSON.stringify({ values, ref }) : null,
+  );
+
   const compute = async () => {
     if (!valid) return;
-    setStatus({ kind: "computing" });
-    const outcome = await callApi(
-      () => biasStudy(values, ref),
-      "Bias could not be computed.",
+    await run(() =>
+      callApi(() => biasStudy(values, ref), "Bias could not be computed."),
     );
-    if (!outcome.ok) {
-      setStatus({ kind: "error", message: outcome.message });
-      return;
-    }
-    setStatus({ kind: "done", result: outcome.data });
   };
 
   const result = status.kind === "done" ? status.result : null;
@@ -118,6 +111,8 @@ export function BiasPanel({
           </span>
         )}
       </div>
+
+      <StaleNote show={stale} />
 
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 

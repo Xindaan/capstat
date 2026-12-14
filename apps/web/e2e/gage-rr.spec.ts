@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { test, expect } from "./fixtures";
 
-import { gotoReady } from "./support";
+import { answerLate, gotoReady } from "./support";
 
 // A faithful-shaped GageRRReportOut; the page is pre-filled with the AIAG grid,
 // so clicking Compute posts real data and this stands in for the API's reply.
@@ -322,4 +322,40 @@ test("typing a two-digit dimension does not eat the grid", async ({ page }) => {
   await parts.blur();
   await expect(parts).toHaveValue("10");
   await expect(page.locator("tbody tr")).toHaveCount(10);
+});
+
+// T-0101: a result belongs to the inputs it was computed from.
+test.describe("results follow their inputs", () => {
+  test("an edited cell clears the result and says why", async ({ page }) => {
+    await mockApi(page);
+    await gotoReady(page, "/gage-rr");
+    const compute = page.getByRole("button", { name: "Compute Gage R&R" });
+    const result = page.getByText("% Study Var (GRR)");
+
+    await compute.click();
+    await expect(result).toBeVisible();
+    await page.getByLabel("Part 1, operator A, trial 1").fill("3.30");
+    await expect(result).toHaveCount(0);
+    await expect(page.getByTestId("stale-note")).toBeVisible();
+
+    // The tolerance is an input of the result too (%Tolerance, its verdict).
+    await compute.click();
+    await expect(result).toBeVisible();
+    await expect(page.getByTestId("stale-note")).toHaveCount(0);
+    await page.getByLabel("Tolerance").fill("2");
+    await expect(result).toHaveCount(0);
+  });
+
+  test("an answer that arrives after an edit does not bring the result back (WEB-27)", async ({
+    page,
+  }) => {
+    await answerLate(page, "**/compute/gage-rr", REPORT);
+    await gotoReady(page, "/gage-rr");
+    await page.getByRole("button", { name: "Compute Gage R&R" }).click();
+    await page.getByLabel("Part 1, operator A, trial 1").fill("3.30");
+
+    // The note appears once the late answer has landed -- for the old grid.
+    await expect(page.getByTestId("stale-note")).toBeVisible();
+    await expect(page.getByText("% Study Var (GRR)")).toHaveCount(0);
+  });
 });

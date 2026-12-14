@@ -9,7 +9,7 @@ import {
   type CapabilityReport,
   type IngestColumn,
 } from "@/lib/api-client";
-import { callApi } from "@/lib/call-api";
+import { callApi, type ApiOutcome } from "@/lib/call-api";
 import {
   DEFAULT_REQUIRED_INDEX,
   capabilityBand,
@@ -17,10 +17,12 @@ import {
   type CapabilityBand,
 } from "@/lib/capability";
 import { formatSignificant, readDecimal } from "@/lib/numbers";
+import { useComputation } from "@/lib/use-computation";
 import { intoSubgroups } from "@/lib/subgroups";
 import { CapabilityHistogram, type NormalFit } from "./capability-histogram";
 import { ErrorAlert } from "./error-alert";
 import { NumericInput } from "./numeric-input";
+import { StaleNote } from "./stale-note";
 
 /**
  * The two shapes a capability answer comes in.
@@ -34,12 +36,6 @@ import { NumericInput } from "./numeric-input";
 type Answer =
   | { kind: "analysis"; analysis: CapabilityAnalysis }
   | { kind: "report"; report: CapabilityReport };
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "computing" }
-  | { kind: "done"; answer: Answer }
-  | { kind: "error"; message: string };
 
 const PATH_LABEL: Record<CapabilityAnalysis["path"], string> = {
   normal: "Normal",
@@ -71,7 +67,6 @@ export function CapabilityDashboard({
   const [usl, setUsl] = useState("");
   const [target, setTarget] = useState("");
   const [required, setRequired] = useState(DEFAULT_REQUIRED_INDEX);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   // Colouring only -- it never reaches the API, so changing it re-judges the
   // indices on screen without recomputing them.
@@ -101,41 +96,44 @@ export function CapabilityDashboard({
     return { l: nl, u: nu, t: nt, valid: !bad };
   }, [lsl, usl, target]);
 
+  // The answer is shown only for the limits (and grouping) it was computed
+  // from (T-0101). The required index is not part of the key: it only colours.
+  const { status, stale, run } = useComputation<Answer>(
+    parsed.valid
+      ? JSON.stringify({
+          lsl: parsed.l,
+          usl: parsed.u,
+          target: parsed.t,
+          subgroupSize,
+        })
+      : null,
+  );
+
   const compute = async () => {
     if (!parsed.valid) return;
-    setStatus({ kind: "computing" });
     const limits = { lsl: parsed.l, usl: parsed.u, target: parsed.t };
-    if (subgroupSize > 1) {
-      const { subgroups } = intoSubgroups(column, subgroupSize);
+    await run(async (): Promise<ApiOutcome<Answer>> => {
+      if (subgroupSize > 1) {
+        const { subgroups } = intoSubgroups(column, subgroupSize);
+        const outcome = await callApi(
+          () => capabilityFromSubgroups(subgroups, limits),
+          "Capability could not be computed.",
+        );
+        return outcome.ok
+          ? { ok: true, data: { kind: "report", report: outcome.data } }
+          : outcome;
+      }
       const outcome = await callApi(
-        () => capabilityFromSubgroups(subgroups, limits),
+        () => analyzeCapability(column.values, limits),
         "Capability could not be computed.",
       );
-      if (!outcome.ok) {
-        setStatus({ kind: "error", message: outcome.message });
-        return;
-      }
-      setStatus({
-        kind: "done",
-        answer: { kind: "report", report: outcome.data },
-      });
-      return;
-    }
-    const outcome = await callApi(
-      () => analyzeCapability(column.values, limits),
-      "Capability could not be computed.",
-    );
-    if (!outcome.ok) {
-      setStatus({ kind: "error", message: outcome.message });
-      return;
-    }
-    setStatus({
-      kind: "done",
-      answer: { kind: "analysis", analysis: outcome.data },
+      return outcome.ok
+        ? { ok: true, data: { kind: "analysis", analysis: outcome.data } }
+        : outcome;
     });
   };
 
-  const answer = status.kind === "done" ? status.answer : null;
+  const answer = status.kind === "done" ? status.result : null;
   const analysis = answer?.kind === "analysis" ? answer.analysis : null;
   // The within-based report (Cp/Cpk). On the individuals path that is whichever
   // branch the decision path took -- the normal fit, or the Box-Cox fit on the
@@ -236,6 +234,8 @@ export function CapabilityDashboard({
             : "Enter a valid LSL or USL (numbers only)."}
         </p>
       )}
+
+      <StaleNote show={stale} />
 
       {status.kind === "error" && <ErrorAlert message={status.message} />}
 
