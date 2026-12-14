@@ -4,9 +4,6 @@
 
 <!-- max 3 -->
 
-- 2026-12-14 claimed by session `claude/laughing-rhodes-cd5cbd`: the
-  no-decision review bugs T-0122, T-0107, T-0108, T-0109, T-0101 (one block).
-
 - (Doing is clear. What is left of the old T-0018 split: T-0036 increment 3, a
   code-letter lookup, only worth revisiting if something real needs it; and
   T-0038, parked. **T-0041 is finished** -- the study file is wired on all three
@@ -64,20 +61,6 @@
     `fix/review-2026-10-01` branches are removed. Follow-up per patch:
     impl-web-a -> T-0101, impl-ingest -> T-0110, impl-sampling -> T-0121.
 
-- T-0101 **Results stay on screen after their inputs change.** WEB-4 / UX-1 /
-  UX-4 on all four pages: editing a spec limit or a reading leaves the old
-  verdict standing, unmarked. WEB-27: a response arriving after an edit
-  overwrites the invalidation.
-  Unfinished agent work exists (2026-10-21, never committed):
-  `~/src/.worktrees/_sicherung-20261124/capstat/impl-web-a_agent-ac3e00f2c11466d26_base-da16ede.patch`
-  (11 changed + 4 new files, +269 -589 on the changed ones): a
-  `useComputation` hook (`lib/use-computation.ts`) that stores each result
-  with the key of the inputs it was computed from and drops late responses, a
-  `StaleNote` component, all seven analysis panels moved onto it, e2e mocks
-  pulled into `e2e/mocks.ts` plus `e2e/stale.spec.ts`. `git apply --check`
-  against main 3d889be fails (`capability-dashboard.tsx`, `smoke.spec.ts`
-  changed since): port by hand, using the patch as the design.
-
 - T-0103 **Cpm -- needs a decision.** CAP-2: Cpm uses sigma_within (stated in
   the module docstring, pinned by a test asserting Cpm == Cp on target); on a
   drifting process capstat reports 3.43 where the NIST 6.1.6 estimator with the
@@ -90,6 +73,9 @@
   **Decided 2026-10-07 (maintainer): sigma_overall.** Cpm moves to the
   performance family; an off-midpoint target uses min(USL-T, T-LSL)/(3 tau);
   a target outside [LSL, USL] is refused. Breaking (`fix(capability)!:`).
+  2026-12-14: no parameter left open -- ready to implement. The capability
+  panel does not show Cpm until this lands (T-0109 added the other process
+  statistics). Natural release partner: T-0107's breaking change.
 
 - T-0104 **What "in control" and "stable" mean -- needs a decision.**
   CHART-6: the pair verdict is location AND dispersion; the MR chart alone
@@ -104,47 +90,21 @@
   `stability()` and `--fail-on-signal` include them; the wording names the
   chart that signalled instead of "the gage drifted"; the pair false-alarm
   rate is documented. Breaking.
+  **Open parameter (found 2026-12-14):** `stability()` and the CLI have no rule
+  selection at all; the web defaults to Nelson 1-4 (`control-chart-panel.tsx`
+  `DEFAULT_RULES`). "The switched-on rules count" needs a default for both,
+  and every added rule raises the false-alarm rate that CHART-6/MSA-5 complain
+  about. Decision template in the 2026-12-14 session report.
 
-- T-0107 **The switching-score fallback is not the conservative branch.**
-  SAMP-3: with the tighter-AQL question unanswered every accepted lot scores
-  +2, but for an Ac >= 2 plan a lot that would fail one step tighter resets the
-  score to 0 -- so the fallback reaches reduced inspection earlier than the
-  standard, while the docstring, docs and caveat call it the safe direction.
-  Mitigated by `reduced_inspection_authorised` defaulting to off. SAMP-14:
-  answering the question for an Ac <= 1 plan scores +3. SAMP-5: the
-  reduced-not-authorised caveat names a cause that did not apply.
-
-- T-0108 **Gage R&R results the user asked for are not shown.** MSA-1 / WEB-17
-  / UX-7: the Tolerance input is sent, %Tolerance is computed and never
-  rendered, and the verdict reads %Study Variation only -- a P/T of 31 % can sit
-  under a green "good". MSA-3 (narrowed): only the average-and-range method
-  flatters coarse-resolution data; ANOVA reacts correctly. MSA-4 (narrowed,
-  documented design): linearity judges the slope only; AIAG's intercept and
-  confidence-band rule (recalled) is not offered. MSA-6 / WEB-29: "No bias" in
-  green for three readings.
-  **Decided 2026-10-07 (maintainer), MSA-4:** add the intercept test (SE, t, p)
-  and the confidence band to the linearity output; the verdict stays on the
-  slope, with a caveat when the offset is significant. Not breaking.
-
-- T-0109 **The web app hides or mangles what the core computed.** WEB-15 /
-  UX-2: normality warnings (autocorrelation, tests disagree) never rendered --
-  a trending series gets a green "Normal". WEB-16: no process mean, sigmas,
-  Cpl/Cpu, Cpm on the capability panel. WEB-6: variance components at mm scale
-  print as 0.00000. WEB-13: the print truncates the measurement data. UX-14
-  (narrowed): emerald-600 and amber-600 text reach 3.65:1 and 3.20:1 on white
-  (AA needs 4.5:1); the acceptance-sampling risk cards say nowhere what amber
-  means. WEB-2 (histogram crash above ~120k values) fixed 2026-11-04 on
-  PR #56, with the same class in `yAxisExtent`.
-
-
-
-- T-0122 (2026-12-03) **Narrow no-break space (U+202F) as a thousands
-  separator in ingest.** French exports write `1 234,5` with U+202F; the
-  decimal-comma parser (`apps/api/src/capstat_api/tabular.py`, separator set
-  ~l. 40 and ~l. 219 on main) knows space and U+00A0 only, so such a
-  column is ignored -- with a warning, not silently. Found in the T-0110 gate.
-  Acceptance: U+202F accepted like U+00A0, test with negative probe.
-
+- T-0108 **Gage R&R: what is left after 2026-12-14 -- MSA-3.** Done on
+  branch `claude/laughing-rhodes-cd5cbd` (2026-12-14): MSA-1 (`verdict_tolerance`,
+  `gage-rr.tolerance-*` caveats, %Tolerance card), MSA-4 as decided 2026-10-07
+  (intercept SE/t/p, confidence band, `linearity.significant-intercept`; verdict
+  stays on the slope), MSA-6 (bias and slope no longer green when not
+  significant). Open: MSA-3 (narrowed) -- only the average-and-range method
+  flatters coarse-resolution data; ANOVA reacts correctly. A fix needs a
+  resolution criterion with a reference (AIAG's resolution rule, recalled, not
+  checked) -- a caveat or a pointer to ANOVA, not a new threshold invented here.
 - T-0111 **Test-suite strength: what the mutants found.** Kill rate 66 % of
   509 mutants (71 % without equivalents). High: TQ-1 / CHART-10 (R, S and MR
   chart upper limits unpinned -- a x1.4 UCL passes all 677 tests); TQ-3 (the
@@ -682,9 +642,58 @@
   host (GitHub Pages, free) for the app plus a compute host for the API -- the
   `output: "standalone"` Docker setup is for self-hosting, not that.
 
+- T-0123 (2026-12-14) **Two e2e print tests are red on main.**
+  `acceptance-sampling.spec.ts` "prints its report without the controls" and
+  `msa.spec.ts` "printing drops the controls and keeps the report" fail with a
+  strict-mode violation: `locator('nav')` resolves to 2 elements, the second
+  being the Next dev overlay's own `<nav>` (measured 2026-12-14 on a clean
+  checkout of main `6926afb`; Playwright otherwise green). Likely since the
+  Next upgrade (T-0119). Fix: scope the locator to the app's nav (as the SVG
+  checks already scope to the panel). Related: the print rule sizing inputs to
+  their content (T-0109, WEB-13) uses `field-sizing`, which only Chromium
+  browsers support -- Firefox and Safari still clip; a print-only text mirror
+  would cover them.
+
+- T-0124 (2026-12-14) **Upload panel: a slow first upload can overwrite a
+  second.** `components/upload-panel.tsx:32` holds its own status outside the
+  T-0101 hook; two quick uploads let the older response win (by inference, not
+  reproduced). Move it onto `useComputation` keyed by the file. Also seen on
+  2026-12-14: `next dev` prints a security-upgrade notice suggesting
+  `next upgrade --agent=security` -- check against T-0116/T-0120.
+
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0101 (2026-12-14) **Results follow their inputs (WEB-4, UX-1, UX-4,
+  WEB-27).** On branch `claude/laughing-rhodes-cd5cbd` (`28a3353`), ported by
+  hand from the 2026-10-21 patch: `lib/use-computation.ts` files each result
+  under the key of its inputs and lets only the newest run write; a result for
+  changed inputs is hidden with a `StaleNote` (as the patch did), on all seven
+  panels (the control chart already cancels in its effect). vitest 165/165,
+  Playwright 73 passed + the two T-0123 failures; negative probe (key ignored):
+  6/6 unit and 8/8 e2e tests red. The saved patch is no longer needed.
+
+- T-0122 (2026-12-14) **U+202F as a thousands separator in ingest.** On branch
+  `claude/laughing-rhodes-cd5cbd` (`7d074b4`): match and repair share one
+  separator class (`_THOUSANDS_SEPARATORS`); negative probe: the U+202F case
+  fails without it, and also when only the repair loses it.
+- T-0107 (2026-12-14) **Switching-score fallback made conservative (SAMP-3,
+  SAMP-14, SAMP-5).** On branch `claude/laughing-rhodes-cd5cbd` (`8220307`,
+  `fix(sampling)!`): `apply_switching_rules(acceptance_number=...)`, also on
+  the API and as an optional field in the web panel. Ac 0/1 scores +2 and
+  refuses a tighter-AQL answer; a lot neither rule can score resets the score
+  (lower bound), counted in `scheme.conservative-switching-score`; the
+  reduced-not-authorised caveat names the cause only when the score reached the
+  threshold. Property test over 600 random series: the fallback never relaxes
+  before the standard. Breaking for callers relying on +2 for bare outcomes.
+- T-0109 (2026-12-14) **Web app no longer hides or mangles core results.** On
+  branch `claude/laughing-rhodes-cd5cbd` (`643aa1b`, `4c13562`): WEB-15
+  normality caveats rendered, badge green only without them; WEB-16 mean,
+  sigmas, Cpl/Cpu, Ppl/Ppu shown (Cpm waits for T-0103); WEB-6
+  `formatSignificant` for measured quantities; WEB-13 print sizes textareas and
+  inputs to their content (`field-sizing`, Chromium only); UX-14 status text on
+  -700 steps, guarded in `lib/contrast.test.ts`, risk legend in words.
 
 - T-0121 (2026-12-04) **Whole-number parameters in acceptance sampling
   and switching rules (SAMP-12).** Merged to main by the maintainer as PR #58
