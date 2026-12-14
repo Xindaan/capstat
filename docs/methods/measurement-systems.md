@@ -62,6 +62,14 @@ Two things routinely go wrong, and both are handled explicitly:
     magnitude, so parts read as 2.1, 2.2, … behave exactly like parts read as
     1, 2, … (their cell means differ from the readings in the last bit).
 
+!!! note "A tolerance is judged, not only computed"
+    Given a `tolerance`, the report carries `pct_tolerance_gage_rr` and
+    `verdict_tolerance`, the same AIAG bands read from %Tolerance. `verdict`
+    stays on %Study Variation. The two can disagree: a narrow sample of parts
+    makes %Study Variation small while the gage is still too coarse for the
+    specification, and the caveat `gage-rr.tolerance-marginal` or
+    `gage-rr.tolerance-unacceptable` says so.
+
 ### Reading the result
 
 **%Contribution** is variance-based, so the components sum to 100 %.
@@ -119,6 +127,14 @@ fix it. The regression is fitted from the individual readings rather than the
 per-part averages, so the residual scatter sizes the standard errors correctly;
 on a balanced study the slope and intercept are identical either way, but the
 degrees of freedom are not.
+
+The verdict judges the slope. The intercept gets the same t-test
+(`intercept_std_error`, `intercept_t_statistic`, `intercept_p_value`), and the
+fitted line gets a confidence band at each reference (`band_lower`,
+`band_upper`). A gage that reads high by the same amount everywhere is linear
+and biased: the slope test passes, and the caveat
+`linearity.significant-intercept` names the offset and the references where the
+band excludes zero bias.
 
 **Sources.** AIAG MSA 4th ed. (Linearity); validated additionally against
 scipy's `linregress`. See [Sources](../validation-sources.md#linearity).

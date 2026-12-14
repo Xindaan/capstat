@@ -14,7 +14,10 @@ stretches or compresses the scale. AIAG summarises this as::
     %linearity = |a| * 100
 
 and, given a process variation, an absolute ``linearity = |a| * process_variation``.
-The slope's significance is a t-test with ``N - 2`` degrees of freedom.
+The slope's significance is a t-test with ``N - 2`` degrees of freedom. The
+verdict rests on the slope. The intercept gets the same test, and the fitted
+line gets a confidence band at each reference: a constant offset shows up there
+and nowhere in the slope, so it is reported as a caveat, not as non-linearity.
 
 The regression is fit from the individual readings, not the per-part averages,
 so the residual scatter (repeatability) sizes the standard errors correctly. On
@@ -71,12 +74,20 @@ class LinearityReport:
     slope_std_error: float
     slope_t_statistic: float
     slope_p_value: float
+    intercept_std_error: float
+    intercept_t_statistic: float
+    intercept_p_value: float
     alpha: float
     percent_linearity: float
     process_variation: float | None
     linearity: float | None
     references: tuple[float, ...]
     part_mean_biases: tuple[float, ...]
+    #: The (1 - alpha) confidence band of the fitted mean bias, one bound per
+    #: entry of ``references``. A band that excludes zero at some reference is
+    #: a bias there, whatever the slope says.
+    band_lower: tuple[float, ...]
+    band_upper: tuple[float, ...]
     warnings: tuple[Caveat, ...]
 
     @property
@@ -167,6 +178,10 @@ def linearity(
     if is_zero_deviation(slope * math.sqrt(s_xx / n), scale):
         slope = 0.0
     intercept = y_mean - slope * x_mean
+    # The same rounding residue as the slope's (T-0096), measured against the
+    # same scale: an intercept of 1e-16 on readings of order 10 is zero.
+    if is_zero_deviation(intercept, scale):
+        intercept = 0.0
 
     residuals = y - (slope * x + intercept)
     ss_res = float((residuals**2).sum())
@@ -201,6 +216,31 @@ def linearity(
             )
         )
 
+    # The intercept's test and the band use the textbook OLS variances
+    # (NIST/SEMATECH 4.5): Var(b) = s^2 (1/n + xbar^2 / Sxx), and for the fitted
+    # mean at x0, s^2 (1/n + (x0 - xbar)^2 / Sxx).
+    intercept_std_error = residual_std_error * math.sqrt(1.0 / n + x_mean**2 / s_xx)
+    if intercept_std_error > 0.0:
+        intercept_t = intercept / intercept_std_error
+        intercept_p = float(2.0 * stats.t.sf(abs(intercept_t), df))
+    else:
+        intercept_t = (
+            math.copysign(math.inf, intercept) if intercept != 0.0 else math.nan
+        )
+        intercept_p = 0.0 if intercept != 0.0 else math.nan
+    t_crit = float(stats.t.ppf(1.0 - alpha / 2.0, df))
+    band_lower: list[float] = []
+    band_upper: list[float] = []
+    for reference in refs:
+        fitted = slope * float(reference) + intercept
+        half = (
+            t_crit
+            * residual_std_error
+            * math.sqrt(1.0 / n + (float(reference) - x_mean) ** 2 / s_xx)
+        )
+        band_lower.append(fitted - half)
+        band_upper.append(fitted + half)
+
     percent_linearity = abs(slope) * 100.0
     absolute_linearity = (
         abs(slope) * process_variation if process_variation is not None else None
@@ -214,6 +254,29 @@ def linearity(
                 f"p = {slope_p:.3g}); the measurement system is not linear",
             )
         )
+    if intercept_p < alpha:
+        # The verdict stays on the slope (decided 2026-10-07): an offset is a
+        # bias, not non-linearity -- but it must not pass unsaid.
+        outside = [
+            float(r)
+            for r, lo, hi in zip(refs, band_lower, band_upper, strict=True)
+            if not lo <= 0.0 <= hi
+        ]
+        where = (
+            f"; zero bias lies outside the {1 - alpha:.0%} band at reference(s) "
+            + ", ".join(f"{r:g}" for r in outside)
+            if outside
+            else ""
+        )
+        warnings.append(
+            Caveat(
+                "linearity.significant-intercept",
+                f"the fitted bias line is offset from zero (intercept "
+                f"{intercept:.4g}, p = {intercept_p:.3g}){where}. The linearity "
+                "verdict judges the slope only; treat the offset as a bias and "
+                "check it with a bias study at the references concerned.",
+            )
+        )
 
     return LinearityReport(
         n=n,
@@ -224,11 +287,16 @@ def linearity(
         slope_std_error=slope_std_error,
         slope_t_statistic=slope_t,
         slope_p_value=slope_p,
+        intercept_std_error=intercept_std_error,
+        intercept_t_statistic=intercept_t,
+        intercept_p_value=intercept_p,
         alpha=alpha,
         percent_linearity=percent_linearity,
         process_variation=process_variation,
         linearity=absolute_linearity,
         references=tuple(float(r) for r in refs),
         part_mean_biases=tuple(part_mean_biases),
+        band_lower=tuple(band_lower),
+        band_upper=tuple(band_upper),
         warnings=tuple(warnings),
     )

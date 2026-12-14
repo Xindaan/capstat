@@ -225,7 +225,10 @@ export function LinearityPanel({
               label="% Linearity"
               value={fmt(result.percent_linearity, 2)}
             />
-            <Stat label="Intercept" value={fmt(result.intercept)} />
+            <Stat
+              label={`Intercept (p = ${fmt(result.intercept_p_value, 3)})`}
+              value={fmt(result.intercept)}
+            />
             <Stat label="R²" value={fmt(result.r_squared, 4)} />
           </div>
           <div className="overflow-x-auto rounded-lg border border-foreground/15">
@@ -234,6 +237,9 @@ export function LinearityPanel({
                 <tr className="border-b border-foreground/15 text-muted">
                   <th className="p-2 text-left font-medium">Reference</th>
                   <th className="p-2 text-right font-medium">Mean bias</th>
+                  <th className="p-2 text-right font-medium">
+                    {`${Math.round((1 - result.alpha) * 100)}% band of the line`}
+                  </th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
@@ -242,6 +248,10 @@ export function LinearityPanel({
                     <td className="p-2 font-mono">{fmt(ref, 2)}</td>
                     <td className="p-2 text-right font-mono">
                       {fmt(result.part_mean_biases[i], 3)}
+                    </td>
+                    <td className="p-2 text-right font-mono">
+                      [{fmt(result.band_lower[i], 3)},{" "}
+                      {fmt(result.band_upper[i], 3)}]
                     </td>
                   </tr>
                 ))}

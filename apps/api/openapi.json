@@ -1761,9 +1761,49 @@
             "title": "Alpha",
             "type": "number"
           },
+          "band_lower": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Band Lower",
+            "type": "array"
+          },
+          "band_upper": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Band Upper",
+            "type": "array"
+          },
           "intercept": {
             "title": "Intercept",
             "type": "number"
+          },
+          "intercept_p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intercept P Value"
+          },
+          "intercept_std_error": {
+            "title": "Intercept Std Error",
+            "type": "number"
+          },
+          "intercept_t_statistic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intercept T Statistic"
           },
           "linearity": {
             "anyOf": [
@@ -1875,12 +1915,17 @@
           "slope_std_error",
           "slope_t_statistic",
           "slope_p_value",
+          "intercept_std_error",
+          "intercept_t_statistic",
+          "intercept_p_value",
           "alpha",
           "percent_linearity",
           "process_variation",
           "linearity",
           "references",
           "part_mean_biases",
+          "band_lower",
+          "band_upper",
           "warnings",
           "linearity_significant"
         ],

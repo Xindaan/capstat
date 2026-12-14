@@ -333,12 +333,19 @@ class LinearityReportOut(_CoreModel):
     slope_std_error: float
     slope_t_statistic: SafeFloat
     slope_p_value: SafeFloat
+    # The intercept's test (MSA-4); inf/nan on an exact fit, like the slope's.
+    intercept_std_error: float
+    intercept_t_statistic: SafeFloat
+    intercept_p_value: SafeFloat
     alpha: float
     percent_linearity: float
     process_variation: float | None
     linearity: float | None
     references: list[float]
     part_mean_biases: list[float]
+    # Confidence band of the fitted mean bias, one bound per reference.
+    band_lower: list[float]
+    band_upper: list[float]
     warnings: list[CaveatField]
     linearity_significant: bool
 

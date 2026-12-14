@@ -917,8 +917,18 @@ export interface components {
         LinearityReportOut: {
             /** Alpha */
             alpha: number;
+            /** Band Lower */
+            band_lower: number[];
+            /** Band Upper */
+            band_upper: number[];
             /** Intercept */
             intercept: number;
+            /** Intercept P Value */
+            intercept_p_value: number | null;
+            /** Intercept Std Error */
+            intercept_std_error: number;
+            /** Intercept T Statistic */
+            intercept_t_statistic: number | null;
             /** Linearity */
             linearity: number | null;
             /** Linearity Significant */

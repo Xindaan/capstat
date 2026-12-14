@@ -9,6 +9,8 @@ slope and intercept are fixed by the published per-part biases.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 import yaml
@@ -67,6 +69,65 @@ def test_regression_matches_scipy_linregress() -> None:
     assert report.r_squared == pytest.approx(lr.rvalue**2, rel=1e-12)
     assert report.slope_std_error == pytest.approx(lr.stderr, rel=1e-9)
     assert report.slope_p_value == pytest.approx(lr.pvalue, rel=1e-9)
+
+
+def test_intercept_test_and_band_match_independent_least_squares() -> None:
+    """MSA-4 (decided 2026-10-07): the intercept's SE, t and p, and the band of
+    the fitted mean bias, against scipy's linregress and against the
+    covariance matrix s^2 (X'X)^-1 computed here by linear algebra -- two
+    implementations that share nothing with the module's closed forms."""
+    rng = np.random.default_rng(23)
+    references = [2.0, 4.0, 6.0, 8.0, 10.0]
+    measurements = [rng.normal(r + 0.15, 0.2, 6) for r in references]
+    report = linearity(references, measurements, alpha=0.05)
+
+    x = np.repeat(references, 6)
+    y = np.concatenate([m - r for r, m in zip(references, measurements, strict=True)])
+    lr = stats.linregress(x, y)
+    df = x.size - 2
+    assert report.intercept_std_error == pytest.approx(lr.intercept_stderr, rel=1e-9)
+    t = lr.intercept / lr.intercept_stderr
+    assert report.intercept_t_statistic == pytest.approx(t, rel=1e-9)
+    assert report.intercept_p_value == pytest.approx(
+        2.0 * stats.t.sf(abs(t), df), rel=1e-9
+    )
+
+    design = np.column_stack([x, np.ones_like(x)])
+    coef, ss_res, *_ = np.linalg.lstsq(design, y, rcond=None)
+    s2 = float(ss_res[0]) / df
+    cov = s2 * np.linalg.inv(design.T @ design)
+    t_crit = stats.t.ppf(0.975, df)
+    for i, ref in enumerate(references):
+        x0 = np.array([ref, 1.0])
+        fitted = float(x0 @ coef)
+        half = t_crit * math.sqrt(float(x0 @ cov @ x0))
+        assert report.band_lower[i] == pytest.approx(fitted - half, rel=1e-9)
+        assert report.band_upper[i] == pytest.approx(fitted + half, rel=1e-9)
+
+
+def test_a_constant_offset_is_named_but_does_not_fail_linearity() -> None:
+    """A gage reading 0.5 high everywhere is linear and biased. The verdict
+    stays on the slope; the offset is a caveat that names where the band
+    excludes zero."""
+    refs = [2.0, 4.0, 6.0, 8.0]
+    report = linearity(refs, _reconstruct(refs, [0.5, 0.5, 0.5, 0.5]))
+    assert report.linearity_significant is False
+    assert report.intercept == pytest.approx(0.5)
+    assert report.intercept_p_value < 0.05
+    [note] = [w for w in report.warnings if w.code == "linearity.significant-intercept"]
+    assert "reference(s) 2, 4, 6, 8" in note
+    assert all(lo > 0.0 for lo in report.band_lower)
+
+
+def test_no_offset_no_intercept_caveat() -> None:
+    refs = [2.0, 4.0, 6.0, 8.0]
+    report = linearity(refs, _reconstruct(refs, [0.0, 0.0, 0.0, 0.0]))
+    assert report.intercept == 0.0
+    assert not any(w.code == "linearity.significant-intercept" for w in report.warnings)
+    assert all(
+        lo <= 0.0 <= hi
+        for lo, hi in zip(report.band_lower, report.band_upper, strict=True)
+    )
 
 
 def test_percent_linearity_is_abs_slope_times_100() -> None:

@@ -31,12 +31,17 @@ const LINEARITY = {
   slope_std_error: 0.0075,
   slope_t_statistic: -17.6,
   slope_p_value: 1e-12,
+  intercept_std_error: 0.09,
+  intercept_t_statistic: 15.6,
+  intercept_p_value: 1e-11,
   alpha: 0.05,
   percent_linearity: 13.2,
   process_variation: null,
   linearity: null,
   references: [7, 9, 11, 13, 15],
   part_mean_biases: [0.49, 0.16, 0.02, -0.28, -0.61],
+  band_lower: [0.41, 0.17, -0.07, -0.33, -0.6],
+  band_upper: [0.55, 0.27, 0.03, -0.21, -0.44],
   warnings: [
     {
       code: "mock.bias-changes-across-the-range-the-measur",
@@ -107,6 +112,11 @@ test("msa: the three studies compute and report", async ({ page }) => {
   await page.getByRole("button", { name: "Compute linearity" }).click();
   await expect(page.getByText("% Linearity")).toBeVisible();
   await expect(page.getByText("Mean bias")).toBeVisible();
+  // MSA-4: the intercept's test and the band of the line are shown, not only
+  // the slope (decided 2026-10-07).
+  await expect(page.getByText("95% band of the line")).toBeVisible();
+  await expect(page.getByText("[0.410, 0.550]")).toBeVisible();
+  await expect(page.getByText("Intercept (p = 0.000)")).toBeVisible();
   await expect(page.getByText(/not linear/)).toBeVisible();
 
   await page.getByRole("button", { name: "Check stability" }).click();
