@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.5.0](https://github.com/Xindaan/capstat/compare/v0.4.5...v0.5.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **stability:** stability() and `capstat chart` now apply Nelson rules 1-4 by default, so a series with a run but no point beyond a limit is no longer stable, and `--fail-on-signal` exits 3 on it. Pass rules=() or --rules none for the previous, limits-only verdict. Released together with the T-0103 change to Cpm and the T-0107 change to the switching score.
+* **capability:** Cpm values change on every process whose two sigmas differ or whose target is off the midpoint, and a target outside the specification raises ValueError (HTTP 422). Released together with the T-0107 change to the switching score.
+* **sampling:** a series of bare outcomes with reduced inspection authorised no longer reaches reduced inspection unless acceptance_number is 0 or 1 or the tighter-AQL question is answered per lot.
+
+### Features
+
+* **linearity:** intercept test and confidence band of the bias line (T-0108) ([bd6b771](https://github.com/Xindaan/capstat/commit/bd6b77157d0e071a4d0655e60b9ff009b127d537))
+
+
+### Bug fixes
+
+* **capability:** Cpm on the overall sigma, nearer-limit form, target in spec (T-0103) ([7debac1](https://github.com/Xindaan/capstat/commit/7debac117ed9fad0d250fb019209b4e70a04612c))
+* **core:** whole-number parameters in acceptance sampling and switching rules (T-0121) ([#58](https://github.com/Xindaan/capstat/issues/58)) ([187b8c5](https://github.com/Xindaan/capstat/commit/187b8c532ecdcc7be4a0b8d19a52f60352475e03))
+* **gage-rr:** judge and show %Tolerance when a tolerance is given (T-0108) ([5f1fda1](https://github.com/Xindaan/capstat/commit/5f1fda1a0aeb250f63466c6530a2ad7a8a2b1d8f))
+* **ingest:** accept the narrow no-break space as a thousands separator (T-0122) ([7d074b4](https://github.com/Xindaan/capstat/commit/7d074b4d2f788a9127c2a5baf18963cb361fad73))
+* **ingest:** robust placeholders, inf/date cells and measured xlsx size cap (T-0110) ([#59](https://github.com/Xindaan/capstat/issues/59)) ([2b1bf6a](https://github.com/Xindaan/capstat/commit/2b1bf6abae912809c77021fb83722b9805f50506))
+* **sampling:** make the switching-score fallback the conservative branch (T-0107) ([8220307](https://github.com/Xindaan/capstat/commit/8220307d6503248bb0d01a99e39f044466926488))
+* **stability:** apply Nelson 1-4 wherever a verdict is given (T-0104) ([f05338a](https://github.com/Xindaan/capstat/commit/f05338ab184b45b908531403152f96a7ab53d060))
+* **web:** a bias or slope test that found nothing is not painted green (T-0108) ([aeda31d](https://github.com/Xindaan/capstat/commit/aeda31d3ce3cca88f1d1738b118780510d777dff))
+* **web:** a slow first upload can no longer replace a later one (T-0124) ([b8480b3](https://github.com/Xindaan/capstat/commit/b8480b30bb7cdfe417022ad30fdc7a01c224e3ec))
+* **web:** mark results whose inputs changed and drop late responses (T-0101) ([28a3353](https://github.com/Xindaan/capstat/commit/28a335351acd587c5f892f55e4a6dbacce98eccd))
+* **web:** print every reading, and status colours that meet AA (T-0109) ([4c13562](https://github.com/Xindaan/capstat/commit/4c13562c2ba872382840f761db98d7e46e31331a))
+* **web:** show normality caveats, process statistics and small variances (T-0109) ([643aa1b](https://github.com/Xindaan/capstat/commit/643aa1bee1d3c2368f3dbb253f78ef6308a63f1b))
+
+
+### Documentation
+
+* maintainer role instead of name in STATE/CLAUDE (public repo) ([6926afb](https://github.com/Xindaan/capstat/commit/6926afbd3608a109b09877944770a7813782263e))
+* regenerate the sources page from the capability references ([d57d870](https://github.com/Xindaan/capstat/commit/d57d8701506a10942703415dcde18021b484cf1e))
+
+
+### Tests
+
+* **web:** find the app's navigation by name in the print checks (T-0123) ([f4c11f1](https://github.com/Xindaan/capstat/commit/f4c11f1895e938e96f25f08cc1411cde4fbd01ce))
+
+
+### Chores
+
+* **state:** pin the breaking release to 0.5.0 ([84f68db](https://github.com/Xindaan/capstat/commit/84f68db236645f0f71dded81cd204e0babc089ce))
+
 ## [0.4.5](https://github.com/Xindaan/capstat/compare/v0.4.4...v0.4.5) (2026-11-24)
 
 
