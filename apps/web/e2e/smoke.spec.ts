@@ -539,6 +539,53 @@ test("a warning arrives with the code a program can act on", async ({
   await expect(warning).toContainText("long-term (Pp/Ppk) indices only");
 });
 
+test("normality caveats are shown, and qualify the badge (WEB-15, WEB-16)", async ({
+  page,
+}) => {
+  // A trending series passes both normality tests and still carries the
+  // autocorrelation caveat. It used to get a green "Normal" and nothing else.
+  await mockApi(page, {
+    ...CAPABILITY,
+    normal: {
+      ...CAPABILITY.normal,
+      sigma_within: 0.000123456,
+      cpl: 1.33,
+      cpu: 1.57,
+      ppl: 1.31,
+      ppu: 1.52,
+      mean: 12345.6,
+    },
+    normality: {
+      ...CAPABILITY.normality,
+      warnings: [
+        {
+          code: "normality.autocorrelation",
+          message:
+            "lag-1 autocorrelation is 0.81: the readings are not independent",
+        },
+      ],
+    },
+  });
+  await gotoReady(page, "/");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("measurement\n10.0\n10.1\n"),
+  });
+  await page.getByLabel("USL").fill("10.3");
+  await page.getByRole("button", { name: "Compute capability" }).click();
+
+  await expect(page.getByText("Normal, with caveats")).toBeVisible();
+  await expect(
+    page.locator("li[data-code='normality.autocorrelation']"),
+  ).toContainText("not independent");
+  const stats = page.getByLabel("Process statistics");
+  // Neither truncated to zero nor rounded off at the large end.
+  await expect(stats).toContainText("12345.6");
+  await expect(stats).toContainText("0.0001235");
+  await expect(stats).toContainText("1.57");
+});
+
 test("a row-index column is neither auto-selected nor silently analysed", async ({
   page,
 }) => {

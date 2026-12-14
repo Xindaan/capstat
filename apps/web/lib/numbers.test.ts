@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatSignificant,
   readCount,
   readDecimal,
   readNumberList,
@@ -230,5 +231,21 @@ describe("readPastedBlock", () => {
     const refused = cells("Part\tTrial 1\n1\t3,2");
     expect(refused).toMatch(/^refused: Nothing was pasted: row 1, column 1/);
     expect(cells("1\t2\n3\t\n")).toMatch(/row 2, column 2/);
+  });
+});
+
+describe("formatSignificant", () => {
+  it("keeps small measured quantities visible (WEB-6)", () => {
+    expect(formatSignificant(1.23456e-7)).toBe("1.235e-7");
+    expect(formatSignificant(0.000123456)).toBe("0.0001235");
+  });
+  it("does not round a large value off", () => {
+    expect(formatSignificant(12345.6)).toBe("12345.6");
+    expect(formatSignificant(-3.14159)).toBe("-3.142");
+  });
+  it("shows zero as zero and the undefined as a dash", () => {
+    expect(formatSignificant(0)).toBe("0");
+    expect(formatSignificant(null)).toBe("—");
+    expect(formatSignificant(Number.NaN)).toBe("—");
   });
 });

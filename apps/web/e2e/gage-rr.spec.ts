@@ -240,6 +240,8 @@ test("a tolerance that was asked for is shown and judged (MSA-1)", async ({
         pct_tolerance_gage_rr: 31.0,
         verdict: "good",
         verdict_tolerance: "unacceptable",
+        // A mm-scale study: fixed decimals printed this as 0.00000 (WEB-6).
+        var_repeatability: 1.234e-7,
       }),
     }),
   );
@@ -250,6 +252,7 @@ test("a tolerance that was asked for is shown and judged (MSA-1)", async ({
   const tol = page.getByText("% Tolerance (GRR)").locator("..");
   await expect(tol).toContainText("31.0%");
   await expect(tol.locator(".text-red-600")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "1.234e-7" })).toBeVisible();
 });
 
 test("a gage with nothing to judge is not painted green", async ({ page }) => {

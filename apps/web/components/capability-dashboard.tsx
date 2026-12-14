@@ -16,7 +16,7 @@ import {
   parseRequiredIndex,
   type CapabilityBand,
 } from "@/lib/capability";
-import { readDecimal } from "@/lib/numbers";
+import { formatSignificant, readDecimal } from "@/lib/numbers";
 import { intoSubgroups } from "@/lib/subgroups";
 import { CapabilityHistogram, type NormalFit } from "./capability-histogram";
 import { ErrorAlert } from "./error-alert";
@@ -169,6 +169,23 @@ export function CapabilityDashboard({
     answer?.kind === "report"
       ? answer.report.normality
       : (analysis?.normality ?? null);
+  // The report on the original scale, where mean and sigmas mean what they
+  // say: a subgroup report, or the normal path. Box-Cox works on transformed
+  // values and the percentile path has no sigmas at all.
+  const original =
+    answer?.kind === "report"
+      ? answer.report
+      : analysis?.path === "normal"
+        ? analysis.normal
+        : null;
+  // The normality assessment carries its own warnings (autocorrelation, tests
+  // disagreeing, low power). They were never rendered, so a trending series
+  // got a green "Normal" and nothing else (WEB-15). Shown once each: a code
+  // already in the main list is not repeated.
+  const shownCodes = new Set(warnings.map((w) => w.code));
+  const normalityWarnings = (normality?.warnings ?? []).filter(
+    (w) => !shownCodes.has(w.code),
+  );
   // A fitted curve is drawn only where it belongs on the original scale: the
   // normal path, or a subgroup report whose normal model was not rejected. A
   // Box-Cox normal lives in the transformed space and would be wrong here.
@@ -252,6 +269,33 @@ export function CapabilityDashboard({
             />
           </div>
 
+          {original && (
+            // WEB-16: the numbers behind the indices. Cpm is left out until
+            // its sigma is settled (T-0103), rather than shown on the basis
+            // the maintainer has decided to replace.
+            <dl
+              className="grid grid-cols-3 gap-x-4 gap-y-1 text-xs sm:grid-cols-7"
+              aria-label="Process statistics"
+            >
+              {[
+                ["Mean", original.mean],
+                ["σ within", original.sigma_within],
+                ["σ overall", original.sigma_overall],
+                ["Cpl", original.cpl],
+                ["Cpu", original.cpu],
+                ["Ppl", original.ppl],
+                ["Ppu", original.ppu],
+              ].map(([label, value]) => (
+                <div key={label as string} className="flex flex-col">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="font-mono tabular-nums">
+                    {formatSignificant(value as number | null)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
           {/* A printed report has to say what it was judged against: a colour
               means nothing without the threshold behind it, the same reason
               the control chart names the rule set it applied. */}
@@ -268,7 +312,12 @@ export function CapabilityDashboard({
                   ? `Path: ${PATH_LABEL[analysis.path]}`
                   : `Subgroups of ${subgroupSize}`}
               </span>
-              {normality && <NormalityBadge normal={normality.normal} />}
+              {normality && (
+                <NormalityBadge
+                  normal={normality.normal}
+                  qualified={normalityWarnings.length > 0}
+                />
+              )}
             </div>
             <p className="text-sm text-foreground/70">
               {analysis
@@ -279,6 +328,18 @@ export function CapabilityDashboard({
               <p className="mt-2 text-xs text-muted">
                 {normality.recommendation}
               </p>
+            )}
+            {normalityWarnings.length > 0 && (
+              <ul
+                className="mt-2 list-disc space-y-1 pl-5 text-xs text-amber-800 dark:text-amber-200/90"
+                aria-label="Normality caveats"
+              >
+                {normalityWarnings.map((w, i) => (
+                  <li key={i} data-code={w.code}>
+                    {w.message}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
 
@@ -377,17 +438,24 @@ function IndexCard({
   );
 }
 
-function NormalityBadge({ normal }: { normal: boolean }) {
+/** Green only for a verdict that comes without caveats (WEB-15). */
+function NormalityBadge({
+  normal,
+  qualified,
+}: {
+  normal: boolean;
+  qualified: boolean;
+}) {
   return (
     <span
       className={[
         "rounded px-2 py-0.5 text-xs font-medium",
-        normal
+        normal && !qualified
           ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
           : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
       ].join(" ")}
     >
-      {normal ? "Normal" : "Non-normal"}
+      {normal ? (qualified ? "Normal, with caveats" : "Normal") : "Non-normal"}
     </span>
   );
 }

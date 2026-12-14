@@ -13,6 +13,7 @@ import { NumericInput } from "./numeric-input";
 import { callApi } from "@/lib/call-api";
 import {
   readCount,
+  formatSignificant,
   readDecimal,
   readPastedBlock,
   type Block,
@@ -644,7 +645,7 @@ function Report({ result }: { result: GageRRReport }) {
                   {r.label}
                 </td>
                 <td className="p-2 text-right font-mono">
-                  {fmt(r.variance, 5)}
+                  {formatSignificant(r.variance)}
                 </td>
                 <td className="p-2 text-right font-mono">
                   {fmt(r.contribution, 2)}

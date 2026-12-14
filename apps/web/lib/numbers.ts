@@ -209,3 +209,20 @@ export function readPastedBlock(text: string): Read<Block> | null {
     value: rows.map((row) => row.map((cell) => normalise(cell))),
   };
 }
+
+/**
+ * A measured quantity for display, by significant digits, not fixed decimals.
+ *
+ * Fixed decimals are right for a percentage or an index and wrong for anything
+ * in the data's own unit: a variance of 1.2e-7 mm^2 printed as 0.00000 reads
+ * as "no variation" (WEB-6), and a mean of 12345.6 must not become 12350.
+ * At least four significant digits, more for a large value, trailing zeros
+ * dropped; null, undefined and non-finite values are a dash.
+ */
+export function formatSignificant(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  if (value === 0) return "0";
+  const magnitude = Math.floor(Math.log10(Math.abs(value)));
+  const digits = Math.min(21, Math.max(4, magnitude + 3));
+  return Number(value.toPrecision(digits)).toString();
+}
