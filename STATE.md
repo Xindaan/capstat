@@ -20,9 +20,9 @@ byte-verified release.
 
 - **M1-M6 complete, v0.1.0 released 2026-07-21; repo public** (2026-07-23).
   Local-only by decision (T-0026): `docker compose up`, no public demo.
-- **Review fixes of 2026-12-14 on local `main`, not pushed:** T-0122, T-0107,
-  T-0108 except MSA-3, T-0109, T-0101, T-0103, T-0104, T-0123, T-0124, merged
-  fast-forward from branch `claude/laughing-rhodes-cd5cbd`. Gates: pytest
+- **Review fixes of 2026-12-14 pushed to `main`** (`d57d870`, CI green):
+  T-0122, T-0107, T-0108 except MSA-3, T-0109, T-0101, T-0103, T-0104,
+  T-0123, T-0124. Gates: pytest
   1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
   vitest 165/165, Playwright 78/78.
 - **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3) and
@@ -33,10 +33,10 @@ byte-verified release.
 
 ## Live risks / pitfalls
 
-- **Three breaking changes wait on local `main`:** T-0107 (switching score),
-  T-0103 (Cpm on sigma_overall, target inside the spec), T-0104 (Nelson 1-4
-  in `stability()` and the CLI exit code). The next release is a breaking one;
-  each commit carries a `BREAKING CHANGE:` footer.
+- **Next release is breaking and pinned to 0.5.0** (maintainer, 2026-12-14,
+  `Release-As: 0.5.0`; release-please would otherwise propose 1.0.0): T-0107
+  (switching score), T-0103 (Cpm on sigma_overall, target inside the spec),
+  T-0104 (Nelson 1-4 in `stability()` and the CLI exit code).
 - **T-0125:** next 16.4.1 has seven MODERATE advisories (one applies to
   self-hosting); Dependabot PR #57 (16.4.5) fixes them. The `next dev`
   upgrade nudge was not followed.
@@ -46,8 +46,8 @@ byte-verified release.
 
 ## With the maintainer
 
-- **Push local `main`** (15 commits ahead of `origin/main`) and decide
-  when the breaking release goes out.
+- **Release 0.5.0:** merge release PR #60 and publish to PyPI (see the
+  PyPI version-trap steps: stamp uv.lock on the release branch first).
 - **T-0125 / T-0116:** merge #57 (next) and the other open update PRs, or
   close them.
 - Confirm or edit the proposed success criterion above (Outcome is yours).
