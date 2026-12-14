@@ -24,10 +24,13 @@ it cannot know rather than guessing:
 **The switching score** (clause 9.3.3.2) adds 3 for a lot whose plan has an
 acceptance number of 2 or more *and which would still have been accepted one
 AQL step tighter* -- a question only the standard's master table can answer, and
-capstat has no master table. Supply that answer per lot via
-:class:`LotResult`; without it the lot is scored on the Ac <= 1 rule, which adds
-2 for an accepted lot. Scoring a lot too generously is what would let a scheme
-relax early, so the conservative branch is the default.
+capstat has no master table. Plans with an acceptance number of 0 or 1 add 2
+for an accepted lot instead. So capstat asks for two things: the normal plan's
+``acceptance_number``, and per lot (via :class:`LotResult`) the answer to the
+tighter-AQL question. An accepted lot that neither rule can score -- Ac unknown
+or >= 2, question unanswered -- adds nothing and resets the score, the lowest
+value the standard could have given it. Scoring a lot too generously is what
+would let a scheme relax early, so that lower bound is the default (T-0107).
 
 **Reduced inspection** additionally requires steady production and the
 responsible authority judging it desirable. Neither is a statistic. They are the
@@ -72,7 +75,8 @@ class LotResult:
     (clause 9.3.3.2): for a plan with an acceptance number of 2 or more, would
     this lot still have been accepted under the plan for the next tighter AQL?
     Leave it ``None`` -- as a bare boolean outcome does -- and the lot is scored
-    on the ``Ac <= 1`` rule instead, which is the conservative choice.
+    on the ``Ac <= 1`` rule if the scheme was given an acceptance number of 0
+    or 1, and otherwise at the lowest score the standard allows: a reset.
     """
 
     accepted: bool
@@ -185,6 +189,7 @@ def apply_switching_rules(
     rules: SwitchingRules | None = None,
     start: InspectionSeverity = "normal",
     reduced_inspection_authorised: bool = False,
+    acceptance_number: int | None = None,
 ) -> SchemeHistory:
     """Run a series of lot outcomes through the switching rules.
 
@@ -198,11 +203,21 @@ def apply_switching_rules(
     authority judging reduced inspection desirable. It defaults to ``False``, so
     a scheme left alone never relaxes.
 
+    ``acceptance_number`` is the acceptance number of the plan used on normal
+    inspection, which decides how clause 9.3.3.2 scores an accepted lot: 0 or 1
+    adds 2; 2 or more adds 3 only for a lot that would still have been accepted
+    one AQL step tighter, and resets the score otherwise. Left ``None``, a lot
+    without the tighter-AQL answer resets the score -- the lower bound of both
+    readings -- so reduced inspection is never reached earlier than the
+    standard would reach it.
+
     Raises
     ------
     ValueError
         If ``start`` is ``"discontinued"``, which is not a state a series can
-        begin in.
+        begin in; if ``acceptance_number`` is not a whole number >= 0; or if a
+        lot answers the tighter-AQL question for a plan with an acceptance
+        number of 0 or 1, where the standard does not ask it.
     """
     applied = rules if rules is not None else SwitchingRules()
     if start == "discontinued":
@@ -211,24 +226,45 @@ def apply_switching_rules(
             "of the rules, not an input to them"
         )
 
+    if acceptance_number is not None:
+        check_count("acceptance_number", acceptance_number, minimum=0)
+    lots = [_as_result(outcome) for outcome in outcomes]
+    if acceptance_number is not None and acceptance_number <= 1:
+        # Clause 9.3.3.2 asks the tighter-AQL question only of Ac >= 2 plans.
+        # Answering it for Ac <= 1 used to score +3 where the standard gives +2
+        # (SAMP-14); a contradiction in the input is refused, not resolved.
+        answered = [
+            i
+            for i, lot in enumerate(lots, 1)
+            if lot.accepted_at_tighter_aql is not None
+        ]
+        if answered:
+            raise ValueError(
+                f"lot {answered[0]} answers the tighter-AQL question, but a plan "
+                f"with acceptance number {acceptance_number} is scored on the "
+                "Ac <= 1 rule, which does not ask it. Leave "
+                "accepted_at_tighter_aql as None, or check the acceptance number."
+            )
+
     severity: InspectionSeverity = start
     recent_non_acceptable: list[int] = []
     consecutive_acceptable = 0
     non_accepted_while_tightened = 0
     score = 0
-    scored_any_lot = False
-    tighter_aql_answered = False
+    lower_bound_lots: list[int] = []
+    score_reached_at: int | None = None
     steps: list[SchemeStep] = []
 
-    for index, outcome in enumerate(outcomes, start=1):
-        lot = _as_result(outcome)
+    for index, lot in enumerate(lots, start=1):
         inspected_under = severity
         score_after: int | None = None
 
         if severity == "normal":
-            scored_any_lot = True
-            tighter_aql_answered |= lot.accepted_at_tighter_aql is not None
-            score_after = score = _updated_score(score, lot)
+            if _scored_at_lower_bound(lot, acceptance_number):
+                lower_bound_lots.append(index)
+            score_after = score = _updated_score(score, lot, acceptance_number)
+            if score >= applied.reduce_at_switching_score and score_reached_at is None:
+                score_reached_at = index
             if not lot.accepted:
                 recent_non_acceptable.append(index)
             window_start = index - applied.within_consecutive_lots + 1
@@ -287,23 +323,39 @@ def apply_switching_rules(
                 tuple(steps),
                 severity,
                 authorised=reduced_inspection_authorised,
-                scored_any_lot=scored_any_lot,
-                tighter_aql_answered=tighter_aql_answered,
+                lower_bound_lots=tuple(lower_bound_lots),
+                score_reached_at=score_reached_at,
+                threshold=applied.reduce_at_switching_score,
             )
         ),
     )
 
 
-def _updated_score(score: int, lot: LotResult) -> int:
+def _scored_at_lower_bound(lot: LotResult, acceptance_number: int | None) -> bool:
+    """An accepted lot that neither branch of clause 9.3.3.2 can score."""
+    if not lot.accepted or lot.accepted_at_tighter_aql is not None:
+        return False
+    return acceptance_number is None or acceptance_number >= 2
+
+
+def _updated_score(score: int, lot: LotResult, acceptance_number: int | None) -> int:
     """Clause 9.3.3.2, on original normal inspection only.
 
-    Three for a lot that would still have been accepted one AQL step tighter,
-    two for an accepted lot scored on the ``Ac <= 1`` rule, and zero -- a reset,
-    not a decrement -- for anything else.
+    A lot not accepted resets the score -- a reset, not a decrement. Otherwise:
+    two on the ``Ac <= 1`` rule; three for a lot that would still have been
+    accepted one AQL step tighter and a reset for one that would not. A lot that
+    neither rule can score resets too: that is the lowest score the standard
+    could have given it, and the only fallback that cannot relax the scheme
+    early (T-0107: the former +2 reached reduced inspection *before* the
+    standard on an Ac >= 2 plan).
     """
+    if not lot.accepted:
+        return 0
+    if acceptance_number is not None and acceptance_number <= 1:
+        return score + 2
     if lot.accepted_at_tighter_aql is not None:
         return score + 3 if lot.accepted_at_tighter_aql else 0
-    return score + 2 if lot.accepted else 0
+    return 0
 
 
 def _scheme_warnings(
@@ -311,8 +363,9 @@ def _scheme_warnings(
     final_severity: InspectionSeverity,
     *,
     authorised: bool,
-    scored_any_lot: bool,
-    tighter_aql_answered: bool,
+    lower_bound_lots: Sequence[int],
+    score_reached_at: int | None,
+    threshold: int,
 ) -> list[Caveat]:
     """What the severities do not say."""
     out: list[Caveat] = [
@@ -331,26 +384,42 @@ def _scheme_warnings(
         ),
     ]
     if any(step.severity == "normal" for step in steps) and not authorised:
+        # Name the cause only where it was one (SAMP-5): "never entered because
+        # it was not authorised" is false for a series whose score never got
+        # there.
+        if score_reached_at is not None:
+            reason = (
+                f"the switching score reached {threshold} at lot "
+                f"{score_reached_at}, so reduced inspection was not entered only "
+                "because it was not authorised."
+            )
+        else:
+            reason = (
+                f"the switching score never reached {threshold} either, so the "
+                "authorisation made no difference to this series."
+            )
         out.append(
             Caveat(
                 "scheme.reduced-not-authorised",
-                "reduced inspection was never entered because it was not "
-                "authorised. That is the default on purpose: the standard also "
-                "requires steady production and the responsible authority judging "
-                "reduced inspection desirable, and neither is something capstat can "
-                "observe.",
+                f"reduced inspection is not authorised; {reason} That is the "
+                "default on purpose: the standard also requires steady production "
+                "and the responsible authority judging reduced inspection "
+                "desirable, and neither is something capstat can observe.",
             )
         )
-    if scored_any_lot and not tighter_aql_answered:
+    if lower_bound_lots:
         out.append(
             Caveat(
                 "scheme.conservative-switching-score",
-                "every lot was scored on the Ac <= 1 rule (+2), because no lot said "
-                "whether it would still have been accepted one AQL step tighter. "
-                "That under-counts the score for plans with an acceptance number of "
-                "2 or more, so reduced inspection is reached later than the "
-                "standard would reach it -- the safe direction, but not the "
-                "standard's.",
+                f"{len(lower_bound_lots)} accepted lot(s) on normal inspection "
+                f"(first: lot {lower_bound_lots[0]}) could not be scored: the "
+                "plan's acceptance number was not given as 0 or 1, and the lot did "
+                "not say whether it would still have been accepted one AQL step "
+                "tighter. Each reset the switching score, the lowest value the "
+                "standard could have given it, so reduced inspection is reached no "
+                "earlier than the standard would reach it -- possibly later. Give "
+                "the acceptance number, or the tighter-AQL answer per lot, to "
+                "score the series as the standard does.",
             )
         )
     if final_severity == "tightened":

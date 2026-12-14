@@ -17,8 +17,9 @@
 # What the caller must supply, because capstat cannot know it:
 #   * whether a lot would still have been accepted one AQL step tighter -- the
 #     switching score's Ac >= 2 branch (9.3.3.2). Only the master table answers
-#     that. Unanswered, the lot is scored on the conservative Ac <= 1 rule, so
-#     reduced inspection is reached later than the standard would reach it.
+#     that. Unanswered, and with no acceptance number of 0 or 1 given, an
+#     accepted lot resets the score (the lower bound of both branches), so
+#     reduced inspection is never reached earlier than the standard would.
 #   * whether reduced inspection is authorised at all: 9.3.3.1 also requires
 #     steady production and the responsible authority judging it desirable.
 #     Neither is a statistic, and the default is off.

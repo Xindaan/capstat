@@ -319,7 +319,8 @@ export interface LotOutcome {
   /**
    * The switching score's harder question (ISO 2859-1 clause 9.3.3.2): would
    * this lot still have been accepted one AQL step tighter? `null` means "not
-   * answered", and the lot is then scored on the conservative rule.
+   * answered": the lot then scores on the Ac <= 1 rule if the acceptance number
+   * is 0 or 1, and otherwise resets the score.
    */
   accepted_at_tighter_aql: boolean | null;
 }
@@ -330,8 +331,15 @@ export interface LotOutcome {
  * `authorised` covers the two conditions of clause 9.3.3.1 that are not
  * statistics — steady production and the responsible authority judging reduced
  * inspection desirable. Left false, the scheme never relaxes.
+ *
+ * `acceptanceNumber` is that of the normal-inspection plan; `null` when it is
+ * not known, and the switching score then takes its conservative lower bound.
  */
-export function switchingRules(lots: LotOutcome[], authorised: boolean) {
+export function switchingRules(
+  lots: LotOutcome[],
+  authorised: boolean,
+  acceptanceNumber: number | null = null,
+) {
   return api.POST("/compute/acceptance-sampling/switching-rules", {
     body: {
       lots,
@@ -339,6 +347,7 @@ export function switchingRules(lots: LotOutcome[], authorised: boolean) {
       // server defaults explicitly.
       start: "normal",
       reduced_inspection_authorised: authorised,
+      acceptance_number: acceptanceNumber,
       rules: null,
     },
   });

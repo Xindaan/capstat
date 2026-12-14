@@ -19,12 +19,22 @@ const EXAMPLE = "A A R A A R A A A A A A A";
 export interface SwitchingSchemeInputs {
   outcomes: string;
   authorised: boolean;
+  /** Of the normal-inspection plan; empty when not known. */
+  acceptanceNumber: string;
 }
 
 export const EXAMPLE_SCHEME_INPUTS: SwitchingSchemeInputs = {
   outcomes: EXAMPLE,
   authorised: false,
+  acceptanceNumber: "",
 };
+
+/** Empty is "not known" (null); anything else must be a whole number >= 0. */
+function parseAcceptanceNumber(text: string): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+}
 
 type Status =
   | { kind: "idle" }
@@ -69,18 +79,20 @@ export function SwitchingSchemePanel({
 } = {}) {
   const [text, setText] = useState(initial.outcomes);
   const [authorised, setAuthorised] = useState(initial.authorised);
+  const [acText, setAcText] = useState(initial.acceptanceNumber);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   useEffect(() => {
-    onInputsChange?.({ outcomes: text, authorised });
-  }, [text, authorised, onInputsChange]);
+    onInputsChange?.({ outcomes: text, authorised, acceptanceNumber: acText });
+  }, [text, authorised, acText, onInputsChange]);
 
   const outcomes = parseOutcomes(text);
-  const valid = outcomes != null;
+  const acceptanceNumber = parseAcceptanceNumber(acText);
+  const valid = outcomes != null && acceptanceNumber !== undefined;
   const busy = status.kind === "computing";
 
   const compute = async () => {
-    if (outcomes == null) return;
+    if (outcomes == null || acceptanceNumber === undefined) return;
     setStatus({ kind: "computing" });
     const outcome = await callApi(
       () =>
@@ -90,6 +102,7 @@ export function SwitchingSchemePanel({
             accepted_at_tighter_aql: null,
           })),
           authorised,
+          acceptanceNumber,
         ),
       "The series could not be judged.",
     );
@@ -146,9 +159,27 @@ export function SwitchingSchemePanel({
           />
           Reduced inspection authorised
         </label>
-        {!valid && (
+        <label className="flex items-center gap-2 text-sm text-foreground/70">
+          Acceptance number (normal plan)
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="Acceptance number of the normal plan"
+            placeholder="unknown"
+            value={acText}
+            onChange={(e) => setAcText(e.target.value)}
+            className="h-8 w-20 rounded-md border border-foreground/20 bg-transparent px-2 font-mono text-sm focus:border-foreground/50 focus:outline-none"
+          />
+        </label>
+        {outcomes == null && (
           <span className="text-xs text-amber-600 dark:text-amber-400">
             Use A for an acceptable lot and R for one that is not.
+          </span>
+        )}
+        {acceptanceNumber === undefined && (
+          <span className="text-xs text-amber-600 dark:text-amber-400">
+            The acceptance number is a whole number of 0 or more, or empty if
+            not known.
           </span>
         )}
       </div>
@@ -218,7 +249,9 @@ export function SwitchingSchemePanel({
             triggered it — the trigger lot was already inspected under the old
             severity, which is where its sample size came from. The switching
             score is kept only on normal inspection; a dash means the standard
-            does not maintain it there.
+            does not maintain it there. Without the acceptance number an
+            accepted lot cannot be scored and resets the score, so the scheme
+            never relaxes earlier than the standard would.
           </p>
 
           {history.warnings.length > 0 && (

@@ -11,6 +11,8 @@ decision: which severity a given lot was inspected under.
 
 from __future__ import annotations
 
+import random
+
 import pytest
 import yaml
 from capstat_core import (
@@ -216,17 +218,37 @@ def test_reduced_inspection_needs_an_authorisation_capstat_cannot_give() -> None
     # Twenty accepted lots score 40 on the Ac <= 1 rule, well past 30 -- and the
     # scheme still does not relax, because steady production and the authority's
     # approval are not statistics.
-    unauthorised = apply_switching_rules([A] * 20)
+    unauthorised = apply_switching_rules([A] * 20, acceptance_number=1)
     assert unauthorised.final_severity == "normal"
-    assert any("not authorised" in w for w in unauthorised.warnings)
+    [note] = [
+        w for w in unauthorised.warnings if w.code == "scheme.reduced-not-authorised"
+    ]
+    # The score got there (40 > 30 by lot 15), so the cause named is the real one.
+    assert "reached 30 at lot 15" in note
+    assert "only because it was not authorised" in note
 
-    authorised = apply_switching_rules([A] * 20, reduced_inspection_authorised=True)
+    authorised = apply_switching_rules(
+        [A] * 20, reduced_inspection_authorised=True, acceptance_number=1
+    )
     assert authorised.final_severity == "reduced"
 
 
+def test_the_authorisation_note_does_not_name_a_cause_that_did_not_apply() -> None:
+    """SAMP-5: six lots score 12. Saying reduced inspection 'was never entered
+    because it was not authorised' blamed the switch for what the score did."""
+    history = apply_switching_rules([A] * 6, acceptance_number=1)
+    [note] = [w for w in history.warnings if w.code == "scheme.reduced-not-authorised"]
+    assert "never reached 30" in note
+    assert "because" not in note
+
+
 def test_the_score_adds_two_for_an_accepted_lot_and_resets_on_one_that_is_not() -> None:
-    history = apply_switching_rules([A, A, A, R, A])
-    assert [s.switching_score for s in history.steps] == [2, 4, 6, 0, 2]
+    for ac in (0, 1):
+        history = apply_switching_rules([A, A, A, R, A], acceptance_number=ac)
+        assert [s.switching_score for s in history.steps] == [2, 4, 6, 0, 2]
+        assert not any(
+            w.code == "scheme.conservative-switching-score" for w in history.warnings
+        )
 
 
 def test_the_score_adds_three_when_the_tighter_aql_question_is_answered() -> None:
@@ -261,7 +283,9 @@ def test_the_score_is_not_maintained_outside_normal_inspection() -> None:
 
 def test_reduced_inspection_ends_on_a_lot_that_is_not_accepted() -> None:
     outcomes: list[bool] = [A] * 20 + [R, A]
-    history = apply_switching_rules(outcomes, reduced_inspection_authorised=True)
+    history = apply_switching_rules(
+        outcomes, reduced_inspection_authorised=True, acceptance_number=1
+    )
     reduced_lots = [s.lot for s in history.steps if s.severity == "reduced"]
     assert reduced_lots  # it did relax
     # The non-accepted lot is judged under reduced and sends the next one back.
@@ -270,9 +294,82 @@ def test_reduced_inspection_ends_on_a_lot_that_is_not_accepted() -> None:
     assert history.final_severity == "normal"
 
 
-def test_scoring_every_lot_on_the_conservative_rule_is_said_out_loud() -> None:
+def test_lots_no_rule_can_score_reset_the_score_and_say_so() -> None:
     history = apply_switching_rules([A] * 6)
-    assert any("Ac <= 1 rule" in w for w in history.warnings)
+    assert [s.switching_score for s in history.steps] == [0] * 6
+    [note] = [
+        w for w in history.warnings if w.code == "scheme.conservative-switching-score"
+    ]
+    assert note.startswith("6 accepted lot(s)")
+    assert "(first: lot 1)" in note
+
+
+@pytest.mark.parametrize("acceptance_number", [None, 2, 5])
+def test_the_fallback_never_relaxes_earlier_than_the_standard(
+    acceptance_number: int | None,
+) -> None:
+    """SAMP-3 / T-0107: the fallback scored every accepted lot +2. On an Ac >= 2
+    plan the standard resets the score for a lot that would fail one AQL step
+    tighter, so +2 reached reduced inspection at lot 15 where the standard, with
+    every other lot failing tighter, never does. The fallback must sit at or
+    below the standard's score whatever the unknown answers were."""
+    rng = random.Random(7)
+    for _ in range(200):
+        answers = [rng.random() < 0.8 for _ in range(40)]
+        accepted = [rng.random() < 0.97 for _ in range(40)]
+        truth = apply_switching_rules(
+            [
+                LotResult(accepted=a, accepted_at_tighter_aql=a and t)
+                for a, t in zip(accepted, answers, strict=True)
+            ],
+            reduced_inspection_authorised=True,
+            acceptance_number=acceptance_number,
+        )
+        fallback = apply_switching_rules(
+            accepted,
+            reduced_inspection_authorised=True,
+            acceptance_number=acceptance_number,
+        )
+        reduced_truth = [s.lot for s in truth.steps if s.severity_after == "reduced"]
+        reduced_fallback = [
+            s.lot for s in fallback.steps if s.severity_after == "reduced"
+        ]
+        assert not reduced_fallback or (
+            reduced_truth and reduced_fallback[0] >= reduced_truth[0]
+        )
+    # The concrete case from the review: alternating answers never reach 30.
+    alternating = [
+        LotResult(accepted=True, accepted_at_tighter_aql=i % 2 == 0) for i in range(20)
+    ]
+    standard = apply_switching_rules(alternating, reduced_inspection_authorised=True)
+    assert standard.final_severity == "normal"
+    assert (
+        apply_switching_rules(
+            [A] * 20, reduced_inspection_authorised=True
+        ).final_severity
+        == "normal"
+    )
+
+
+def test_the_tighter_aql_question_is_refused_for_an_ac_of_0_or_1() -> None:
+    """SAMP-14: the answer used to score +3 on an Ac <= 1 plan, which the
+    standard scores +2. The input contradicts itself, so it is refused."""
+    lots: list[bool | LotResult] = [
+        A,
+        LotResult(accepted=True, accepted_at_tighter_aql=True),
+    ]
+    for ac in (0, 1):
+        with pytest.raises(ValueError, match="lot 2 answers the tighter-AQL question"):
+            apply_switching_rules(lots, acceptance_number=ac)
+    # For Ac >= 2 the same answer is exactly what the standard asks for.
+    history = apply_switching_rules(lots, acceptance_number=2)
+    assert [s.switching_score for s in history.steps] == [0, 3]
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, True])
+def test_the_acceptance_number_is_a_whole_number(bad: object) -> None:
+    with pytest.raises(ValueError, match="acceptance_number"):
+        apply_switching_rules([A], acceptance_number=bad)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------

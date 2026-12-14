@@ -63,6 +63,11 @@ function readAcceptanceSamplingStudy(
         "authorised",
         EXAMPLE_SCHEME_INPUTS.authorised,
       ),
+      acceptanceNumber: readText(
+        scheme,
+        "acceptanceNumber",
+        EXAMPLE_SCHEME_INPUTS.acceptanceNumber,
+      ),
     })),
   };
 }

@@ -218,12 +218,21 @@ AQL step tighter — a question only the master table answers. Pass it per lot:
 from capstat_core import LotResult, apply_switching_rules
 
 lots = [LotResult(accepted=True, accepted_at_tighter_aql=True), ...]
-history = apply_switching_rules(lots, reduced_inspection_authorised=True)
+history = apply_switching_rules(
+    lots, reduced_inspection_authorised=True, acceptance_number=3
+)
 ```
 
-Leave it out and the lot is scored on the `Ac <= 1` rule (+2 for an accepted
-lot). That reaches reduced inspection *later* than the standard would — the safe
-direction, and the report says it happened.
+For a plan with an acceptance number of 0 or 1 the question does not arise:
+pass `acceptance_number=0` or `1`, and every accepted lot adds 2 (answering the
+tighter-AQL question for such a plan is refused as a contradiction).
+
+Leave both out and an accepted lot cannot be scored: it resets the score, the
+lowest value the standard could have given it. Reduced inspection is then never
+reached earlier than the standard would reach it — possibly not at all — and
+the report says how many lots were scored that way. Adding 2 for such a lot
+would not be the safe direction: on an Ac >= 2 plan it relaxes the scheme while
+the standard keeps resetting the score.
 
 **Authorisation for reduced inspection.** Clause 9.3.3.1 also requires steady
 production and the responsible authority judging reduced inspection desirable.

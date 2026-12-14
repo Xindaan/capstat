@@ -561,15 +561,28 @@ def test_switching_rules_never_relax_without_authorisation(
 ) -> None:
     lots = [{"accepted": True} for _ in range(20)]
     unauthorised = client.post(
-        "/compute/acceptance-sampling/switching-rules", json={"lots": lots}
+        "/compute/acceptance-sampling/switching-rules",
+        json={"lots": lots, "acceptance_number": 1},
     ).json()
     assert unauthorised["final_severity"] == "normal"
 
     authorised = client.post(
         "/compute/acceptance-sampling/switching-rules",
-        json={"lots": lots, "reduced_inspection_authorised": True},
+        json={
+            "lots": lots,
+            "reduced_inspection_authorised": True,
+            "acceptance_number": 1,
+        },
     ).json()
     assert authorised["final_severity"] == "reduced"
+
+    # Without the acceptance number the lots cannot be scored, and the
+    # conservative fallback does not relax the scheme (T-0107).
+    unknown = client.post(
+        "/compute/acceptance-sampling/switching-rules",
+        json={"lots": lots, "reduced_inspection_authorised": True},
+    ).json()
+    assert unknown["final_severity"] == "normal"
 
 
 def test_switching_rules_accept_custom_thresholds(client: TestClient) -> None:

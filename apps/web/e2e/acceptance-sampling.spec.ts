@@ -351,9 +351,13 @@ test("switching rules: what reaches the API is the parsed series", async ({
   const body = await requestDuring<{
     lots?: unknown[];
     reduced_inspection_authorised?: boolean;
+    acceptance_number?: number | null;
   }>(page, "**/compute/acceptance-sampling/switching-rules", () =>
     panel.getByRole("button", { name: "Apply the switching rules" }).click(),
   );
+  // Left empty, the acceptance number is "not known", never a guessed 0 or 1
+  // that would let the switching score count lots the standard might reset.
+  expect(body.acceptance_number).toBeNull();
 
   expect(body.lots).toEqual([
     { accepted: true, accepted_at_tighter_aql: null },
@@ -363,6 +367,34 @@ test("switching rules: what reaches the API is the parsed series", async ({
   // Authorisation is off unless the box is ticked: the scheme never relaxes on
   // its own, and that has to survive the wire.
   expect(body.reduced_inspection_authorised).toBe(false);
+});
+
+test("switching rules: the plan's acceptance number reaches the API (T-0107)", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.route("**/compute/acceptance-sampling/switching-rules", (r) =>
+    r.fulfill(json(SCHEME)),
+  );
+  await gotoReady(page, "/acceptance-sampling");
+
+  const panel = page.getByLabel("Switching rules");
+  const button = panel.getByRole("button", {
+    name: "Apply the switching rules",
+  });
+  await panel.getByLabel("Acceptance number of the normal plan").fill("x");
+  await expect(
+    panel.getByText("The acceptance number is a whole"),
+  ).toBeVisible();
+  await expect(button).toBeDisabled();
+
+  await panel.getByLabel("Acceptance number of the normal plan").fill("2");
+  const body = await requestDuring<{ acceptance_number?: number | null }>(
+    page,
+    "**/compute/acceptance-sampling/switching-rules",
+    () => button.click(),
+  );
+  expect(body.acceptance_number).toBe(2);
 });
 
 test("switching rules: an unusable series disables the button and says why", async ({

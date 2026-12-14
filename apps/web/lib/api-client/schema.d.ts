@@ -995,9 +995,10 @@ export interface components {
          * @description One lot's outcome on original inspection.
          *
          *     ``accepted_at_tighter_aql`` answers the switching score's harder question
-         *     (ISO 2859-1 clause 9.3.3.2). Omit it and the lot is scored on the
-         *     conservative ``Ac <= 1`` rule, which is what a caller without the standard's
-         *     master table can honestly supply.
+         *     (ISO 2859-1 clause 9.3.3.2), asked only of plans with an acceptance number
+         *     of 2 or more. Omit it and an accepted lot is scored on the ``Ac <= 1`` rule
+         *     if the series gives an acceptance number of 0 or 1, and otherwise resets
+         *     the score -- the lowest value the standard could give it.
          */
         LotResultIn: {
             /** Accepted */
@@ -1321,8 +1322,13 @@ export interface components {
          *     ``start`` accepts ``"discontinued"`` only so that the core can reject it
          *     with its own message: a series cannot begin in a state that is an outcome of
          *     the rules.
+         *
+         *     ``acceptance_number`` is that of the plan used on normal inspection; it
+         *     decides how the switching score counts an accepted lot.
          */
         SwitchingSchemeRequest: {
+            /** Acceptance Number */
+            acceptance_number?: number | null;
             /** Lots */
             lots: components["schemas"]["LotResultIn"][];
             /**

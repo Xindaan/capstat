@@ -305,5 +305,6 @@ def compute_acceptance_sampling_switching_rules(
             rules=SwitchingRules(**req.rules.model_dump()) if req.rules else None,
             start=req.start,
             reduced_inspection_authorised=req.reduced_inspection_authorised,
+            acceptance_number=req.acceptance_number,
         )
     return SchemeHistoryOut.model_validate(result)
