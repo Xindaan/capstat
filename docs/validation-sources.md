@@ -45,7 +45,7 @@ Reference file: `tests/references/capability.yaml`
 - **NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.5.16 / 6.1.6**
   <https://www.itl.nist.gov/div898/handbook/pmc/section1/pmc16.htm> Retrieved 2026-07-14.
 - **Chan, L. K., Cheng, S. W., & Spiring, F. A. (1988). A new measure of process capability: Cpm. Journal of Quality Technology, 20(3), 162-175.**
-  Formula as stated by the NIST e-Handbook: Cpm = (USL - LSL) / (6 * sqrt(sigma^2 + (mu - T)^2)), with sigma the sample standard deviation -- capstat uses sigma_overall. For a target off the midpoint capstat uses min(USL - T, T - LSL) / (3 * tau), which equals the NIST form at the midpoint.
+  Formula as stated by the NIST e-Handbook: Cpm = (USL - LSL) / (6 * sqrt(sigma^2 + (mu - T)^2)), sigma the sample standard deviation (capstat: sigma_overall). Off the midpoint capstat uses min(USL - T, T - LSL) / (3 * tau), equal to it at the midpoint.
 - **Montgomery, D. C. Introduction to Statistical Quality Control, Appendix VI; ASTM E2587.**
 - **NIST/SEMATECH e-Handbook of Statistical Methods, section 6.3.2.1**
   <https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc321.htm> Retrieved 2026-07-14.
