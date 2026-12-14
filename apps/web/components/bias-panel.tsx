@@ -131,16 +131,19 @@ export function BiasPanel({
               tone={
                 result.bias_significant
                   ? "text-red-600 dark:text-red-400"
-                  : "text-emerald-600 dark:text-emerald-400"
+                  : undefined
               }
             />
+            {/* Not green when the test is not significant (MSA-6): an interval
+                that straddles zero is no evidence of bias, not evidence of
+                none -- with three readings it straddles almost anything. */}
             <Stat
               label="Verdict"
-              value={result.bias_significant ? "Biased" : "No bias"}
+              value={result.bias_significant ? "Biased" : "Not detected"}
               tone={
                 result.bias_significant
                   ? "text-red-600 dark:text-red-400"
-                  : "text-emerald-600 dark:text-emerald-400"
+                  : undefined
               }
             />
             <Stat label="Repeatability" value={fmt(result.repeatability)} />
@@ -151,7 +154,7 @@ export function BiasPanel({
             {fmt(result.ci_upper)}] —{" "}
             {result.bias_significant
               ? "it excludes zero, so the bias is real."
-              : "it straddles zero, so there is no evidence of bias."}
+              : `it straddles zero, so ${result.n} readings show no bias — but a bias anywhere inside that interval would have gone unseen too.`}
           </p>
           {result.warnings.length > 0 && (
             <ul className="list-disc space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 pl-8 text-sm text-amber-800 dark:text-amber-200/90">

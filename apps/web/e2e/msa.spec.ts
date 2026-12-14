@@ -96,8 +96,13 @@ test("msa: the three studies compute and report", async ({ page }) => {
   await gotoReady(page, "/msa");
 
   await page.getByRole("button", { name: "Compute bias" }).click();
-  await expect(page.getByText("No bias")).toBeVisible();
+  await expect(page.getByText("Not detected")).toBeVisible();
   await expect(page.getByText(/straddles zero/)).toBeVisible();
+  // A test that found nothing is not a clean bill of health (MSA-6): neither
+  // the bias nor the verdict is painted green.
+  await expect(
+    page.locator('[aria-label="Bias study"] .text-emerald-600'),
+  ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Compute linearity" }).click();
   await expect(page.getByText("% Linearity")).toBeVisible();

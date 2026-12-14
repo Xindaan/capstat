@@ -212,10 +212,13 @@ export function LinearityPanel({
             <Stat
               label="Slope"
               value={fmt(result.slope)}
+              // Red when the slope is significant; otherwise uncoloured, not
+              // green: no significant slope is no evidence of linearity error,
+              // not proof of its absence (the MSA-6 class, T-0108).
               tone={
                 result.linearity_significant
                   ? "text-red-600 dark:text-red-400"
-                  : "text-emerald-600 dark:text-emerald-400"
+                  : undefined
               }
             />
             <Stat
