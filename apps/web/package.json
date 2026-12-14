@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "echarts": "^6.1.0",
-    "next": "16.4.1",
+    "next": "16.4.5",
     "openapi-fetch": "^0.13.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"
@@ -39,6 +39,6 @@
   "overrides": {
     "js-yaml": "^4.3.1",
     "nanoid": "^3.3.18",
-    "minimatch@>=7 <11.0.1": "^11.0.1"
+    "minimatch@>=7 <11.0.8": "^11.0.8"
   }
 }
