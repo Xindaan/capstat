@@ -1,14 +1,14 @@
 # STATE.md — capstat
 
-Date: 2026-12-14
+Date: 2026-12-24
 
 ## Goal
 
 Reference-validated SPC / capability / MSA library (Python) + FastAPI +
-Next.js frontend as a professional MIT open-source project. Released: v0.4.5
-(2026-11-24, the 2026-10-01 review fixes). `capstat-core` 0.4.1, 0.4.2 and
-0.4.3 and 0.4.5 are on PyPI, each verified byte-identical to its tag
-(0.4.5: 19/19 files, `scripts/verify_pypi_release.py`). v0.4.0 and v0.4.4
+Next.js frontend as a professional MIT open-source project. Released: v0.5.0
+(tagged; on PyPI, its files not yet recorded here as compared with the tag).
+`capstat-core` 0.4.1, 0.4.2, 0.4.3 and 0.4.5 are on PyPI, each verified
+byte-identical to its tag (`scripts/verify_pypi_release.py`). v0.4.0 and v0.4.4
 stay tagged and unpublished (docs-only); `publish` is manual.
 
 Success criterion -- Proposal, not yet confirmed by the maintainer: every number and
@@ -33,23 +33,22 @@ byte-verified release.
 
 ## Live risks / pitfalls
 
-- **Next release is breaking and pinned to 0.5.0** (maintainer, 2026-12-14,
-  `Release-As: 0.5.0`; release-please would otherwise propose 1.0.0): T-0107
-  (switching score), T-0103 (Cpm on sigma_overall, target inside the spec),
-  T-0104 (Nelson 1-4 in `stability()` and the CLI exit code).
-- **T-0081:** a commit body line that starts with `word(` makes release-please
-  drop the whole commit from the notes.
+- **0.5.0 is breaking:** T-0107 (switching score), T-0103 (Cpm on
+  sigma_overall, target inside the spec), T-0104 (Nelson 1-4 in `stability()`
+  and the CLI exit code).
+- **Keep `release-please-action` at v5.0.3 or later:** older ones drop a commit
+  whose body has a line starting with `word(` (T-0081).
 - **T-0078:** core warnings quote 0-based indices, app and CLI count from 1.
 
 ## With the maintainer
 
-- **Release 0.5.0:** merge release PR #60 and publish to PyPI (see the
-  PyPI version-trap steps: stamp uv.lock on the release branch first).
+- **T-0081:** close it as fixed upstream (recommended), or ask for a guard.
 - Confirm or edit the proposed success criterion above (Outcome is yours).
 
 ## Next actions
 
-1. **T-0081** -- CI parser check for release-please notes.
+1. Compare the published 0.5.0 with its tag:
+   `uv run --no-project python scripts/verify_pypi_release.py 0.5.0`.
 2. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
 
 ## Dates
@@ -58,6 +57,8 @@ none
 
 ## Last done
 
+- 2026-12-24: **T-0081** checked: the defect is fixed in release-please, no
+  check added.
 - 2026-12-14: **T-0103, T-0104** (both breaking), **T-0123, T-0124**, each
   with a negative probe.
 - 2026-12-14: **T-0122, T-0107, T-0108 (MSA-1/4/6), T-0109, T-0101** fixed,
@@ -65,7 +66,6 @@ none
 - 2026-12-04: **T-0121** whole-number sampling parameters (#58) and **T-0110**
   ingest robustness (#59) merged.
 - 2026-11-24: **v0.4.5 on PyPI** (review fixes of 2026-10-01, verified 19/19).
-- 2026-11-05: **T-0119** the ten open Dependabot alerts closed.
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)

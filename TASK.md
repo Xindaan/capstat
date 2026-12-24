@@ -191,7 +191,8 @@
   release tree, and automating it removes that run.
 
 - T-0081 **release-please drops a commit whose body has a line starting
-  with `word(` -- diagnosed 2026-11-04, prevention still open.** The old
+  with `word(` -- diagnosed 2026-11-04, fixed upstream, closing it is the
+  maintainer's call (see the update of 2026-12-24 at the end).** The old
   suspect (multi-part scope with `!`) is cleared.
   * Diagnosed offline with release-please 17.11.2's own
     `parseConventionalCommits` (scratch install, no release, no GitHub): the
@@ -210,10 +211,34 @@
     the parser reads 11 of 11). After the merge, check that T-0106 is in the
     release PR's changelog -- the override path is not yet proven on a merge
     commit.
-  * Open (prevention): a CI step on pull requests that runs the same parser
-    over each visible commit and fails on a drop; and an `AGENTS.md` line for
-    the maintainer to decide ("no body line may begin with an identifier
-    directly followed by `(`; indent or reword it").
+  * Prevention as planned on 2026-11-04: a CI step on pull requests that runs
+    the same parser over each visible commit and fails on a drop; and an
+    `AGENTS.md` line for the maintainer to decide ("no body line may begin with
+    an identifier directly followed by `(`; indent or reword it").
+  * **Update 2026-12-24: neither is needed any more, so neither was added.**
+    release-please now catches the parser error and retries with such lines
+    indented by one space (`sanitizeBodyScopes` in its `commit.js`). The parser
+    is unchanged at 0.4.1; a check built on it would refuse commits that
+    release-please reads correctly.
+    - Executed, `parseConventionalCommits` of both versions in a scratch
+      install: 17.11.2 drops the four minimal cases above and 4 of the 167
+      commits on `main` (`873cb54`, `e3abe9f`, `9b512e0`, `a44e184`); 17.13.1
+      drops none of the minimal cases and only `a44e184`, whose header is no
+      Conventional Commit.
+    - `release-please.yml` uses the floating `@v5`, which is v5.0.4 today and
+      bundles 17.13.1. By grep over the bundled `dist/index.js`: the fix is in
+      v5.0.3 (2026-12-11) and v5.0.4, not in v5.0.0 to v5.0.2. Pinning the
+      action to one of those would bring the defect back.
+    - Searched for what is left: all 137,560 lines of one to four tokens from a
+      19-token alphabet (brackets, backtick, colon, `!`, CR, ...). 17.13.1
+      drops 828, every one with a bare carriage return inside the line.
+    - The override path is proven: PR #56 landed as the squash commit `873cb54`,
+      which 17.11.2 drops, and `CHANGELOG.md` lists T-0106 under that hash.
+    - Not exercised: a release run on GitHub with such a commit since v5.0.3.
+    - Decision for the maintainer: close as fixed upstream (recommended), or
+      keep a guard that runs release-please's own `parseConventionalCommits`
+      over a pull request. The guard would cost a 160-package install per run
+      and today finds only headers that are no Conventional Commit.
 
 - T-0078 **Point positions are reported in two conventions.** Found while
   building the CLI, not by the review. The core's warnings quote raw 0-based
