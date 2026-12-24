@@ -190,56 +190,6 @@
   T-0113 / ARCH-17: today the hand-made lock commit is the only CI run on the
   release tree, and automating it removes that run.
 
-- T-0081 **release-please drops a commit whose body has a line starting
-  with `word(` -- diagnosed 2026-11-04, fixed upstream, closing it is the
-  maintainer's call (see the update of 2026-12-24 at the end).** The old
-  suspect (multi-part scope with `!`) is cleared.
-  * Diagnosed offline with release-please 17.11.2's own
-    `parseConventionalCommits` (scratch install, no release, no GitHub): the
-    0.3.0 commit `e3abe9f` fails at body line 29, `` `Caveat(` would prove
-    ...``. The same message with a single scope, or without `!`, is dropped
-    too; its header alone parses with the multi-part scope and `!`. Minimal
-    cases: a body line beginning `foo(bar`, `` `foo(` ``, `one-two(bar` or
-    `P(Hyp(N-1, ...) <= Ac) < 1/N` drops the *whole* commit; `see foo(bar`,
-    `foo (bar` and `foo(bar) would` parse. The parser (`@conventional-commits/
-    parser` ^0.4.1) reads such a line as the start of a footer token. The
-    0.2.1 -> 0.3.0 bump needs no breaking footer to explain it: on 0.x a
-    `feat` bumps the minor anyway.
-  * Swept every visible commit since v0.3.0: one more is dropped, `1ca99bf`
-    (T-0106, line 20 `P(Hyp(...`). Pushed, so not rewritten; PR #56 carries a
-    `BEGIN_COMMIT_OVERRIDE` block with all eleven visible headers (checked:
-    the parser reads 11 of 11). After the merge, check that T-0106 is in the
-    release PR's changelog -- the override path is not yet proven on a merge
-    commit.
-  * Prevention as planned on 2026-11-04: a CI step on pull requests that runs
-    the same parser over each visible commit and fails on a drop; and an
-    `AGENTS.md` line for the maintainer to decide ("no body line may begin with
-    an identifier directly followed by `(`; indent or reword it").
-  * **Update 2026-12-24: neither is needed any more, so neither was added.**
-    release-please now catches the parser error and retries with such lines
-    indented by one space (`sanitizeBodyScopes` in its `commit.js`). The parser
-    is unchanged at 0.4.1; a check built on it would refuse commits that
-    release-please reads correctly.
-    - Executed, `parseConventionalCommits` of both versions in a scratch
-      install: 17.11.2 drops the four minimal cases above and 4 of the 167
-      commits on `main` (`873cb54`, `e3abe9f`, `9b512e0`, `a44e184`); 17.13.1
-      drops none of the minimal cases and only `a44e184`, whose header is no
-      Conventional Commit.
-    - `release-please.yml` uses the floating `@v5`, which is v5.0.4 today and
-      bundles 17.13.1. By grep over the bundled `dist/index.js`: the fix is in
-      v5.0.3 (2026-12-11) and v5.0.4, not in v5.0.0 to v5.0.2. Pinning the
-      action to one of those would bring the defect back.
-    - Searched for what is left: all 137,560 lines of one to four tokens from a
-      19-token alphabet (brackets, backtick, colon, `!`, CR, ...). 17.13.1
-      drops 828, every one with a bare carriage return inside the line.
-    - The override path is proven: PR #56 landed as the squash commit `873cb54`,
-      which 17.11.2 drops, and `CHANGELOG.md` lists T-0106 under that hash.
-    - Not exercised: a release run on GitHub with such a commit since v5.0.3.
-    - Decision for the maintainer: close as fixed upstream (recommended), or
-      keep a guard that runs release-please's own `parseConventionalCommits`
-      over a pull request. The guard would cost a 160-package install per run
-      and today finds only headers that are no Conventional Commit.
-
 - T-0078 **Point positions are reported in two conventions.** Found while
   building the CLI, not by the review. The core's warnings quote raw 0-based
   indices -- "the moving range chart is out of control at [29, 30]" -- while
@@ -604,6 +554,56 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0081 (2026-12-24) **release-please drops a commit whose body has a line starting
+  with `word(` -- diagnosed 2026-11-04, fixed upstream, closed by the
+  maintainer without a check of our own (update of 2026-12-24 at the end).** The old
+  suspect (multi-part scope with `!`) is cleared.
+  * Diagnosed offline with release-please 17.11.2's own
+    `parseConventionalCommits` (scratch install, no release, no GitHub): the
+    0.3.0 commit `e3abe9f` fails at body line 29, `` `Caveat(` would prove
+    ...``. The same message with a single scope, or without `!`, is dropped
+    too; its header alone parses with the multi-part scope and `!`. Minimal
+    cases: a body line beginning `foo(bar`, `` `foo(` ``, `one-two(bar` or
+    `P(Hyp(N-1, ...) <= Ac) < 1/N` drops the *whole* commit; `see foo(bar`,
+    `foo (bar` and `foo(bar) would` parse. The parser (`@conventional-commits/
+    parser` ^0.4.1) reads such a line as the start of a footer token. The
+    0.2.1 -> 0.3.0 bump needs no breaking footer to explain it: on 0.x a
+    `feat` bumps the minor anyway.
+  * Swept every visible commit since v0.3.0: one more is dropped, `1ca99bf`
+    (T-0106, line 20 `P(Hyp(...`). Pushed, so not rewritten; PR #56 carries a
+    `BEGIN_COMMIT_OVERRIDE` block with all eleven visible headers (checked:
+    the parser reads 11 of 11). After the merge, check that T-0106 is in the
+    release PR's changelog -- the override path is not yet proven on a merge
+    commit.
+  * Prevention as planned on 2026-11-04: a CI step on pull requests that runs
+    the same parser over each visible commit and fails on a drop; and an
+    `AGENTS.md` line for the maintainer to decide ("no body line may begin with
+    an identifier directly followed by `(`; indent or reword it").
+  * **Update 2026-12-24: neither is needed any more, so neither was added.**
+    release-please now catches the parser error and retries with such lines
+    indented by one space (`sanitizeBodyScopes` in its `commit.js`). The parser
+    is unchanged at 0.4.1; a check built on it would refuse commits that
+    release-please reads correctly.
+    - Executed, `parseConventionalCommits` of both versions in a scratch
+      install: 17.11.2 drops the four minimal cases above and 4 of the 167
+      commits on `main` (`873cb54`, `e3abe9f`, `9b512e0`, `a44e184`); 17.13.1
+      drops none of the minimal cases and only `a44e184`, whose header is no
+      Conventional Commit.
+    - `release-please.yml` uses the floating `@v5`, which is v5.0.4 today and
+      bundles 17.13.1. By grep over the bundled `dist/index.js`: the fix is in
+      v5.0.3 (2026-12-14) and v5.0.4, not in v5.0.0 to v5.0.2. Pinning the
+      action to one of those would bring the defect back.
+    - Searched for what is left: all 137,560 lines of one to four tokens from a
+      19-token alphabet (brackets, backtick, colon, `!`, CR, ...). 17.13.1
+      drops 828, every one with a bare carriage return inside the line.
+    - The override path is proven: PR #56 landed as the squash commit `873cb54`,
+      which 17.11.2 drops, and `CHANGELOG.md` lists T-0106 under that hash.
+    - Not exercised: a release run on GitHub with such a commit since v5.0.3.
+    - Decision of the maintainer, 2026-12-24: closed as fixed upstream. The
+      alternative was a guard that runs release-please's own
+      `parseConventionalCommits` over a pull request, at a 160-package install
+      per run; today it would find only headers that are no Conventional Commit.
 
 - T-0116, T-0120, T-0125 (2026-12-14) **Dependency backlog cleared.** On main
   `a0cf24b` (uv.lock: pandas 3.0.6, httpx2 2.13.1, mypy 2.4.0, ruff 0.16.10,

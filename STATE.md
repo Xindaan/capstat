@@ -42,7 +42,6 @@ byte-verified release.
 
 ## With the maintainer
 
-- **T-0081:** close it as fixed upstream (recommended), or ask for a guard.
 - Confirm or edit the proposed success criterion above (Outcome is yours).
 
 ## Next actions
@@ -57,7 +56,7 @@ none
 
 ## Last done
 
-- 2026-12-24: **T-0081** checked: the defect is fixed in release-please, no
+- 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
   check added.
 - 2026-12-14: **T-0103, T-0104** (both breaking), **T-0123, T-0124**, each
   with a negative probe.
