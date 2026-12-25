@@ -26,7 +26,7 @@ byte-verified release.
   1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
   vitest 165/165, Playwright 78/78.
 - **T-0111..T-0114 and T-0128 (semver) on `main`** since 2026-12-25 (`ef5e168`).
-- **Via pull request `feat/t0129-container-regel`** (2026-12-25): T-0129 (run
+- **On `main` since 2026-12-25 (PR #71):** T-0129 (run
   rules signal at once), ARCH-8 (CI starts the containers), ARCH-15 (scope
   rule). Gates there: pytest 1343/1343, coverage 100 %, mypy --strict, ruff,
   tsc, eslint, prettier, vitest 165/165, `next build`, Playwright 78/78,
