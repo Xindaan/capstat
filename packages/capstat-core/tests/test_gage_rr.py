@@ -628,3 +628,65 @@ def test_a_study_below_the_usual_design_says_so(
         assert f"{parts} parts and {operators} operators" in raised[0]
         assert f"on {parts - 1} and" in raised[0]
         assert f"on {operators - 1} degree(s)" in raised[0]
+
+
+# ---------------------------------------------------------------------------
+# The branches the published example does not reach (T-0111)
+# ---------------------------------------------------------------------------
+
+
+def _operators_and_interaction() -> np.ndarray:
+    """8 parts x 3 operators x 2 trials: every component positive, none clamped.
+
+    Three different dimensions on purpose. With p == o, dividing the operator
+    variance by o * r instead of p * r changes nothing, and that mutation
+    survived the whole suite.
+    """
+    rng = np.random.default_rng(20261225)
+    data: np.ndarray = (
+        10.0 * np.arange(8.0)[:, None, None]
+        + np.array([0.0, 3.0, -3.0])[None, :, None]
+        + rng.normal(0.0, 1.0, (8, 3, 1))
+        + rng.normal(0.0, 0.1, (8, 3, 2))
+    )
+    return data
+
+
+def test_every_component_is_right_when_none_is_clamped() -> None:
+    data = _operators_and_interaction()
+    oracle = _anova_components(data)
+    assert min(oracle.values()) > 0.0
+    report = gage_rr(data)
+    assert report.interaction_included is True
+    for name in ("repeatability", "interaction", "operator", "part"):
+        assert getattr(report, f"var_{name}") == pytest.approx(oracle[name], rel=1e-9)
+    assert not {"gage-rr.negative-variance", "gage-rr.interaction-pooled"} & {
+        w.code for w in report.warnings
+    }
+
+
+@pytest.mark.parametrize("study", [gage_rr, gage_rr_range])
+def test_percent_tolerance_uses_the_multiplier_asked_for(
+    study: Callable[..., GageRRReport],
+) -> None:
+    """5.15 sigma (99 %) was the AIAG convention before 6 sigma; a report asked
+    for it must use it in the ratio, not only store it."""
+    data = _operators_and_interaction()
+    report = study(data, tolerance=50.0, study_var_multiplier=5.15)
+    assert report.pct_tolerance_gage_rr == pytest.approx(
+        100.0 * 5.15 * math.sqrt(report.var_gage_rr) / 50.0
+    )
+
+
+@pytest.mark.parametrize(("ndc", "warned"), [(4, True), (5, False)])
+def test_five_distinct_categories_are_enough(ndc: int, warned: bool) -> None:
+    """The part spread is scaled until ndc lands on the number wanted."""
+    data = _operators_and_interaction()
+    noise = data - data.mean(axis=(1, 2), keepdims=True)
+    for spread in np.arange(0.5, 6.0, 0.05):
+        report = gage_rr(noise + spread * np.arange(8.0)[:, None, None])
+        if report.ndc == ndc:
+            break
+    assert report.ndc == ndc
+    codes = {w.code for w in report.warnings}
+    assert ("gage-rr.ndc-inadequate" in codes) is warned

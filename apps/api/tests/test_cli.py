@@ -12,11 +12,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 from capstat_api.cli import EXIT_BAD_INPUT, EXIT_OK, EXIT_SIGNAL, main
+from capstat_core import analyze_capability, capability
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEMO = REPO_ROOT / "examples" / "shaft-diameter.csv"
+SPEC = ("--lsl", "9.7", "--usl", "10.3")
 
 
 def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
@@ -533,3 +536,143 @@ def test_a_clean_file_prints_no_warnings_block(
     code, out, _ = run(capsys, "columns", str(path))
     assert code == EXIT_OK
     assert out == "x: 2 values\n"
+
+
+# ---------------------------------------------------------------------------
+# What is printed is what the core computed (T-0111, TQ-13)
+#
+# Printing Cp where Pp belongs, a point one off, or a leftover count one short
+# passed the suite: the tests looked at the shape of the report, not at its
+# numbers. The reference here is the core, called on data written out below.
+# ---------------------------------------------------------------------------
+
+
+def _column(tmp_path: Path, values: list[float]) -> str:
+    path = tmp_path / "one.csv"
+    path.write_text("width\n" + "".join(f"{v!r}\n" for v in values))
+    return str(path)
+
+
+def _drifting(n: int = 60) -> list[float]:
+    """Normal, but wandering: the short- and the long-term sigma differ, so Cp
+    and Pp cannot stand in for each other."""
+    rng = np.random.default_rng(11)
+    wander = 0.06 * np.sin(np.arange(n) / 9.0)
+    return [float(v) for v in np.round(10.02 + wander + rng.normal(0, 0.05, n), 4)]
+
+
+INDICES = ("cp", "cpk", "pp", "ppk", "cpm")
+
+
+@pytest.mark.parametrize("size", [1, 5])
+def test_capability_prints_the_core_s_indices_under_their_own_names(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, size: int
+) -> None:
+    values = _drifting()
+    if size == 1:
+        analysis = analyze_capability(values, lsl=9.7, usl=10.3, target=10.1)
+        assert analysis.path == "normal" and analysis.normal is not None
+        report = analysis.normal
+    else:
+        groups = np.reshape(values, (-1, size)).tolist()
+        report = capability(groups, lsl=9.7, usl=10.3, target=10.1)
+    expected = {name: getattr(report, name) for name in INDICES}
+    assert len({round(v, 4) for v in expected.values()}) == len(INDICES)
+
+    argv = ["capability", _column(tmp_path, values), *SPEC, "--target", "10.1"]
+    argv += ["--subgroup-size", str(size)]
+    code, out, _ = run(capsys, *argv, "--json")
+    printed = json.loads(out)
+    assert code == 0
+    assert printed["n"] == 60
+    assert {name: printed[name] for name in INDICES} == pytest.approx(expected)
+
+    _, out, _ = run(capsys, *argv)
+    assert "60 measurements" in out
+    words = out.split()
+    for name, value in expected.items():
+        assert words[words.index(name.capitalize()) + 1] == f"{value:.4f}"
+
+
+def test_cpm_is_printed_only_when_a_target_was_given(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    file = _column(tmp_path, _drifting())
+    _, out, _ = run(capsys, "capability", file, *SPEC)
+    assert "\n  Cpm " not in out
+    _, out, _ = run(capsys, "capability", file, *SPEC, "--json")
+    assert json.loads(out)["cpm"] is None
+
+
+def test_the_box_cox_path_prints_its_transformed_indices(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    values = np.exp(np.random.default_rng(4).normal(1.0, 0.5, 120)).tolist()
+    analysis = analyze_capability(values, lsl=0.2, usl=20.0)
+    assert analysis.path == "box-cox" and analysis.box_cox is not None
+    _, out, _ = run(
+        capsys,
+        "capability",
+        _column(tmp_path, values),
+        *("--lsl", "0.2", "--usl", "20", "--json"),
+    )
+    printed = json.loads(out)
+    assert printed["path"] == "box-cox"
+    assert printed["cpk"] == pytest.approx(analysis.box_cox.capability.cpk)
+    assert printed["ppk"] == pytest.approx(analysis.ppk)
+    assert printed["ppk"] != pytest.approx(printed["cpk"], rel=1e-3)
+
+
+def test_the_chart_counts_points_from_one_and_exits_three_on_request(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """The fifth reading is the outlier. Its moving ranges are the fourth and
+    fifth. JSON keeps the core's indices, which count from zero."""
+    values = [10.0, 10.1, 9.9, 10.0, 15.0, 10.1, 9.9, 10.0, 10.1, 9.9, 10.0, 10.1]
+    values += [9.9, 10.0, 10.1, 9.9, 10.0, 10.1, 9.9, 10.0]
+    file = _column(tmp_path, values)
+    code, out, _ = run(capsys, "chart", file, "--rules", "1")
+    assert code == 0
+    assert "  individuals, out of control at point(s): 5\n" in out
+    assert "  moving range, out of control at point(s): 4, 5\n" in out
+    assert "rule 1 at point 5" in out
+    _, out, _ = run(capsys, "chart", file, "--rules", "1", "--json")
+    printed = json.loads(out)
+    assert printed["location"]["violations"] == [4]
+    assert printed["dispersion"]["violations"] == [3, 4]
+    # The literal numbers a shell script tests, not the constants behind them.
+    assert run(capsys, "chart", file, "--fail-on-signal")[0] == 3
+    assert run(capsys, "chart", file, "--column", "absent")[0] == 2
+
+
+@pytest.mark.parametrize(("size", "chart"), [("10", "R"), ("11", "s")])
+def test_the_range_chart_is_used_up_to_ten(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, size: str, chart: str
+) -> None:
+    file = _column(tmp_path, _drifting(110))
+    _, out, _ = run(capsys, "chart", file, "--subgroup-size", size, "--json")
+    assert json.loads(out)["dispersion"]["name"] == chart
+
+
+def test_two_numeric_columns_are_already_ambiguous(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    path = tmp_path / "two.csv"
+    path.write_text("a,b\n" + "1.5,2.5\n" * 10)
+    code, _, err = run(capsys, "chart", str(path))
+    assert code == 2
+    assert "several numeric columns (a, b)" in err
+
+
+@pytest.mark.parametrize("command", ["capability", "chart"])
+def test_the_text_report_repeats_what_reading_the_file_cost(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, command: str
+) -> None:
+    path = tmp_path / "gap.csv"
+    rows = [f"{v!r},x\n" for v in _drifting()]
+    rows[7] = "n/a,x\n"
+    path.write_text("width,note\n" + "".join(rows))
+    limits = SPEC if command == "capability" else ()
+    _, out, _ = run(capsys, command, str(path), *limits)
+    assert "[ingest.cells-dropped]" in out
+    assert "[ingest.non-numeric-columns-ignored]" in out

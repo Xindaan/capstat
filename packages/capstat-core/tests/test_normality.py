@@ -31,7 +31,10 @@ from capstat_core.normality import (
     _normality_at_resolution,
 )
 from conftest import REFERENCES, load_strd_dataset
+from scipy import __version__ as scipy_version
 from scipy import stats
+
+SCIPY = tuple(int(part) for part in scipy_version.split(".")[:2])
 
 DOCUMENT = yaml.safe_load((REFERENCES / "normality.yaml").read_text())
 CASES = {case["id"]: case for case in DOCUMENT["cases"]}
@@ -126,6 +129,13 @@ def test_ad_critical_values_agree_with_scipy() -> None:
     case = CASES["ad-pvalue-calibration"]
     published = case["input"]["adjusted_statistic"]
 
+    if SCIPY < (1, 17):
+        pytest.skip(
+            "before 1.17 scipy divided its table by a different small-sample "
+            "factor, so its critical values are not Stephens' values recovered "
+            "this way"
+        )
+
     n = 100
     scipy_result = stats.anderson(_normal_sample(n), dist="norm")
     if not hasattr(scipy_result, "critical_values"):  # pragma: no cover
@@ -187,7 +197,9 @@ def test_ad_statistic_matches_scipy(name: str) -> None:
     # warning is raised by the *call*, not by reading a deprecated attribute.
     # This test only wants the statistic, which every method returns, so naming
     # one costs nothing and makes it scipy-1.19-proof.
-    theirs = float(stats.anderson(data, dist="norm", method="interpolate").statistic)
+    # Before 1.17 there was no such argument, and nothing to choose.
+    chosen = {"method": "interpolate"} if SCIPY >= (1, 17) else {}
+    theirs = float(stats.anderson(data, dist="norm", **chosen).statistic)
     assert ours == pytest.approx(theirs, rel=1e-10)
 
 
@@ -452,3 +464,48 @@ def test_results_are_immutable() -> None:
     result = shapiro_wilk(_normal_sample(30))
     with pytest.raises(AttributeError):
         result.p_value = 1.0  # type: ignore[misc]
+
+
+# ---------------------------------------------------------------------------
+# Anderson-Darling end to end, in small samples (T-0111)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "sample", CASES["ad-small-sample-end-to-end"]["samples"], ids=lambda s: s["name"]
+)
+def test_ad_matches_an_outside_implementation(sample: dict[str, object]) -> None:
+    """The statistic, its small-sample adjustment and all four p-value branches.
+
+    The published critical values touch the p-value function at five points,
+    and only on the adjusted statistic; the adjustment itself, which matters
+    most at n = 8 to 20, was held by nothing.
+    """
+    tol = CASES["ad-small-sample-end-to-end"]["tolerance"]["rel"]
+    result = anderson_darling(sample["data"])  # type: ignore[arg-type]
+    assert result.statistic == pytest.approx(sample["statistic"], rel=tol)
+    assert result.p_value == pytest.approx(sample["p_value"], rel=tol)
+
+
+def test_negative_autocorrelation_is_reported_too() -> None:
+    """Over-adjustment alternates; it breaks independence as surely as a drift."""
+    noise = _normal_sample(60, seed=2)
+    zigzag = noise + np.where(np.arange(60) % 2, 4.0, -4.0)
+    result = assess_normality(zigzag)
+    assert result.lag1_autocorrelation < -normality.MATERIAL_AUTOCORRELATION
+    assert "normality.autocorrelation" in {w.code for w in result.warnings}
+
+
+@pytest.mark.parametrize(("n", "expected"), [(19, True), (20, False)])
+def test_low_power_is_said_below_twenty(n: int, expected: bool) -> None:
+    codes = {w.code for w in assess_normality(_normal_sample(n)).warnings}
+    assert ("normality.low-power" in codes) is expected
+
+
+@pytest.mark.parametrize(("n", "expected"), [(1000, False), (1001, True)])
+def test_a_rejection_is_called_large_sample_beyond_a_thousand(
+    n: int, expected: bool
+) -> None:
+    skewed = np.random.default_rng(1).exponential(size=n)
+    codes = {w.code for w in assess_normality(skewed).warnings}
+    assert ("normality.large-sample" in codes) is expected

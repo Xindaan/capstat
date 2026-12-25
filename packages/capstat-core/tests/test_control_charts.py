@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import sys
 import time
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -31,12 +32,15 @@ from capstat_core.constants import (
     d3,
 )
 from capstat_core.control_charts import (
+    ChartPair,
     i_mr_chart,
     xbar_r_chart,
     xbar_s_chart,
 )
 from conftest import REFERENCES
 from scipy import integrate, stats
+
+Chart = Callable[..., ChartPair]
 
 DOCUMENT = yaml.safe_load((REFERENCES / "control_charts.yaml").read_text())
 CASES = {case["id"]: case for case in DOCUMENT["cases"]}
@@ -623,3 +627,144 @@ def test_a_baseline_sigma_still_judges_constant_data() -> None:
     """The refusal is about the *estimate*; a supplied sigma is a known fact."""
     pair = i_mr_chart([5.0] * 8, center=5.0, sigma=0.1)
     assert pair.in_control
+
+
+# ---------------------------------------------------------------------------
+# The limits themselves, against the published factor table (T-0111)
+#
+# The identity tests above check that A2 * Rbar is a three-sigma limit. They
+# never read the limits off a *chart*, so an R chart drawn with 1.4 times its
+# upper limit -- or with the s chart's factor -- passed the whole suite.
+# ---------------------------------------------------------------------------
+
+
+def _published(n: int) -> dict[str, float]:
+    row = CASES["control-chart-constants-table"]["expected"][n]
+    return dict(zip(CONSTANT_ORDER, row, strict=True))
+
+
+@pytest.mark.parametrize("n", [3, 5, 8, 10])
+def test_xbar_r_draws_the_published_limits(n: int) -> None:
+    data = _stable(n=n)
+    f = _published(n)
+    mean = data.mean()
+    rbar = np.ptp(data, axis=1).mean()
+    pair = xbar_r_chart(data)
+
+    # The table is printed to three decimals, so a limit can be off by half a
+    # unit in the third place times the mean range.
+    tol = 1e-3 * rbar
+    assert pair.dispersion.limits.center == pytest.approx(rbar)
+    assert pair.dispersion.limits.lower == pytest.approx(f["D3"] * rbar, abs=tol)
+    assert pair.dispersion.limits.upper == pytest.approx(f["D4"] * rbar, abs=tol)
+    assert pair.location.limits.center == pytest.approx(mean)
+    assert pair.location.limits.lower == pytest.approx(mean - f["A2"] * rbar, abs=tol)
+    assert pair.location.limits.upper == pytest.approx(mean + f["A2"] * rbar, abs=tol)
+
+
+@pytest.mark.parametrize("n", [3, 5, 8, 10])
+def test_xbar_s_draws_the_published_limits(n: int) -> None:
+    data = _stable(n=n)
+    f = _published(n)
+    mean = data.mean()
+    sbar = data.std(axis=1, ddof=1).mean()
+    pair = xbar_s_chart(data)
+
+    tol = 1e-3 * sbar
+    assert pair.dispersion.limits.center == pytest.approx(sbar)
+    assert pair.dispersion.limits.lower == pytest.approx(f["B3"] * sbar, abs=tol)
+    assert pair.dispersion.limits.upper == pytest.approx(f["B4"] * sbar, abs=tol)
+    assert pair.location.limits.center == pytest.approx(mean)
+    assert pair.location.limits.lower == pytest.approx(mean - f["A3"] * sbar, abs=tol)
+    assert pair.location.limits.upper == pytest.approx(mean + f["A3"] * sbar, abs=tol)
+
+
+def test_individuals_chart_draws_limits_worked_by_hand() -> None:
+    """Moving ranges 1, 2, 3, 2 have mean 2. For pairs d2 is exactly 2/sqrt(pi),
+    so three sigma is 3 * 2 / d2 = 3 * sqrt(pi); D4(2) = 3.267 is tabulated."""
+    pair = i_mr_chart([10.0, 11.0, 13.0, 10.0, 12.0])
+    assert pair.dispersion.points == (1.0, 2.0, 3.0, 2.0)
+    assert pair.dispersion.limits.center == 2.0
+    assert pair.dispersion.limits.lower == 0.0
+    assert pair.dispersion.limits.upper == pytest.approx(3.267 * 2.0, abs=2e-3)
+    assert pair.location.limits.center == pytest.approx(11.2)
+    assert pair.location.limits.lower == pytest.approx(11.2 - 3 * math.sqrt(math.pi))
+    assert pair.location.limits.upper == pytest.approx(11.2 + 3 * math.sqrt(math.pi))
+
+
+def test_a_point_exactly_on_a_limit_is_in_control() -> None:
+    """Beyond the limit means beyond it: +/-3 sigma exactly does not signal.
+
+    centre 0, sigma 1 and subgroups of 4 put the X-bar limits at exactly 1.5.
+    """
+    flat = [0.0] * 4
+    on = xbar_r_chart([[1.5] * 4, [-1.5] * 4, flat], center=0.0, sigma=1.0)
+    assert (on.location.limits.lower, on.location.limits.upper) == (-1.5, 1.5)
+    assert on.location.violations == ()
+    just = float(np.nextafter(1.5, 2.0))
+    over = xbar_r_chart([[just] * 4, [-just] * 4, flat], center=0.0, sigma=1.0)
+    assert over.location.violations == (0, 1)
+
+
+# ---------------------------------------------------------------------------
+# Where each caveat starts and stops (T-0111)
+# ---------------------------------------------------------------------------
+
+
+def _codes(pair: ChartPair) -> set[str]:
+    return {w.code for w in pair.warnings}
+
+
+@pytest.mark.parametrize("chart", [xbar_r_chart, xbar_s_chart])
+def test_the_floored_limit_caveat_follows_the_factor_table(chart: Chart) -> None:
+    """D3 is zero up to n = 6 and B3 up to n = 5; the caveat must agree, in
+    Phase II as well, where the limits are floored just the same."""
+    factor = "D3" if chart is xbar_r_chart else "B3"
+    for n in range(2, 11):
+        floored = _published(n)[factor] == 0.0
+        for baseline in ({}, {"center": 100.0, "sigma": 1.0}):
+            codes = _codes(chart(_stable(n=n), **baseline))
+            assert ("control-chart.floored-lower-limit" in codes) is floored, n
+
+
+def test_the_moving_range_chart_is_always_floored() -> None:
+    for baseline in ({}, {"center": 100.0, "sigma": 1.0}):
+        codes = _codes(i_mr_chart(_stable(n=1).ravel(), **baseline))
+        assert "control-chart.floored-lower-limit" in codes
+
+
+@pytest.mark.parametrize(("k", "expected"), [(19, True), (20, False)])
+def test_few_subgroups_means_fewer_than_twenty(k: int, expected: bool) -> None:
+    codes = _codes(xbar_r_chart(_stable(k=k)))
+    assert ("control-chart.few-subgroups" in codes) is expected
+
+
+@pytest.mark.parametrize(("n", "expected"), [(10, False), (11, True)])
+def test_the_range_is_called_inefficient_from_eleven(n: int, expected: bool) -> None:
+    codes = _codes(xbar_r_chart(_stable(n=n)))
+    assert ("control-chart.range-inefficient" in codes) is expected
+
+
+def test_the_largest_supported_subgroup_is_accepted() -> None:
+    assert MAX_SUBGROUP_SIZE == 25
+    # d2(25) = 3.931 in the published tables (Montgomery, Appendix VI).
+    assert d2(25) == pytest.approx(3.931, abs=1e-3)
+    assert xbar_r_chart(_stable(n=25)).subgroup_size == 25
+
+
+def test_two_readings_are_enough_for_an_individuals_chart() -> None:
+    assert i_mr_chart([1.0, 2.0]).dispersion.points == (1.0,)
+
+
+def test_a_location_signal_is_not_offered_when_the_spread_is_out() -> None:
+    """The location limits come from the spread. When that is out of control the
+    report says so and withholds the location verdict instead of stacking both."""
+    data = _stable()
+    data[4] = 130.0
+    only_location = _codes(xbar_r_chart(data))
+    assert "control-chart.location-out-of-control" in only_location
+    data[9] = [80.0, 90.0, 100.0, 110.0, 120.0]
+    pair = xbar_r_chart(data)
+    assert pair.location.violations and pair.dispersion.violations
+    assert "control-chart.dispersion-out-of-control" in _codes(pair)
+    assert "control-chart.location-out-of-control" not in _codes(pair)

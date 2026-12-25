@@ -11,6 +11,8 @@ which must not.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 import yaml
@@ -18,10 +20,13 @@ from capstat_core.control_charts import ControlChart, ControlLimits, xbar_r_char
 from capstat_core.rules import (
     NELSON_RULES,
     WESTERN_ELECTRIC_RULES,
+    RuleViolation,
     nelson_rules,
     western_electric_rules,
 )
 from conftest import REFERENCES
+
+Rules = Callable[..., tuple[RuleViolation, ...]]
 
 DOCUMENT = yaml.safe_load((REFERENCES / "rules.yaml").read_text())
 CASES = {case["id"]: case for case in DOCUMENT["cases"]}
@@ -240,6 +245,31 @@ def test_false_alarm_rates_are_what_we_claim_they_are() -> None:
     assert counts["nelson"] > 5 * counts["rule_1"]
 
 
+@pytest.mark.parametrize(
+    ("rules", "key"),
+    [(western_electric_rules, "western_electric"), (nelson_rules, "nelson_all_eight")],
+)
+def test_the_documented_run_lengths_are_the_simulated_ones(
+    rules: Rules, key: str
+) -> None:
+    """The share of flagged points says how much ink is red; the run length says
+    how long a good process is left alone. The docs quote both."""
+    case = CASES["false-alarm-run-lengths"]
+    rng = np.random.default_rng(1)
+    first = []
+    for _ in range(600):
+        z: list[float] = []
+        # The last points are not final yet: a pattern may still complete there.
+        found: tuple[RuleViolation, ...] = ()
+        while not found or found[0].point >= len(z) - 20:
+            z += rng.normal(size=200).tolist()
+            found = rules(chart(z))
+        first.append(found[0].point + 1)
+    assert np.mean(first) == pytest.approx(
+        case["expected"][key], rel=case["tolerance"]["rel"]
+    )
+
+
 def test_run_rules_find_a_drift_the_limits_never_catch() -> None:
     """The reason run rules exist. A slow ramp stays inside three sigma the whole
     way, so the chart's own `violations` are empty -- and rule 3 sees it."""
@@ -402,3 +432,68 @@ def test_asymmetry_far_below_numpys_default_tolerance_is_still_asymmetry() -> No
         violations=(),
     )
     assert nelson_rules(tiny, [2])
+
+
+# ---------------------------------------------------------------------------
+# On the line, on the other side, and in order (T-0111)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("rules", [nelson_rules, western_electric_rules])
+def test_a_point_exactly_on_a_zone_boundary_is_not_beyond_it(rules: Rules) -> None:
+    for sign in (1.0, -1.0):
+        assert 1 not in fired(rules(chart([sign * 3.0, 0.0])))
+        beyond_two = 5 if rules is nelson_rules else 2
+        beyond_one = 6 if rules is nelson_rules else 3
+        assert beyond_two not in fired(rules(chart([sign * 2.0] * 3)))
+        assert beyond_one not in fired(rules(chart([sign * 1.0] * 5)))
+
+
+def test_a_point_at_exactly_one_sigma_is_neither_inside_nor_outside() -> None:
+    """Rule 7 wants fifteen points within one sigma, rule 8 eight beyond it. A
+    point on the line belongs to neither, so it breaks both patterns."""
+    inside = [0.5, -0.5] * 7 + [0.5]
+    assert 7 in fired(nelson_rules(chart(inside), [7]))
+    inside[7] = 1.0
+    assert 7 not in fired(nelson_rules(chart(inside), [7]))
+    outside = [1.5, -1.5] * 4
+    assert 8 in fired(nelson_rules(chart(outside), [8]))
+    outside[3] = -1.0
+    assert 8 not in fired(nelson_rules(chart(outside), [8]))
+
+
+def test_western_electric_windows_are_no_wider_than_written() -> None:
+    """Two of three, four of five. The same count in a window one point longer
+    is a different rule and a higher false-alarm rate."""
+    assert 2 in fired(western_electric_rules(chart([2.5, 0.1, 2.5])))
+    assert 2 not in fired(western_electric_rules(chart([2.5, 0.1, 0.1, 2.5])))
+    assert 3 in fired(western_electric_rules(chart([1.5, 1.5, 0.1, 1.5, 1.5])))
+    spread = [1.5, 1.5, 0.1, 0.1, 1.5, 1.5]
+    assert 3 not in fired(western_electric_rules(chart(spread)))
+
+
+@pytest.mark.parametrize("rules", [nelson_rules, western_electric_rules])
+def test_violations_come_in_the_order_the_points_were_made(rules: Rules) -> None:
+    """Point first, rule second: a reader follows the process, not the rulebook."""
+    violations = rules(chart([2.5, 2.5, 0.1, 0.1, 3.5, 3.5]))
+    order = [(v.point, v.rule) for v in violations]
+    assert order == sorted(order)
+    # The high rule number fires first, so sorting by rule would differ.
+    assert [r for _, r in order] != sorted(r for _, r in order)
+
+
+@pytest.mark.parametrize("rules", [nelson_rules, western_electric_rules])
+@pytest.mark.parametrize(
+    ("lower", "upper"), [(0.0, 0.0), (0.0, 3.0), (-3.0, 0.0), (-3.0, 3.01)]
+)
+def test_limits_without_a_symmetric_width_are_refused(
+    rules: Rules, lower: float, upper: float
+) -> None:
+    broken = ControlChart(
+        name="X-bar",
+        points=(0.0, 0.0),
+        limits=ControlLimits(center=0.0, lower=lower, upper=upper),
+        violations=(),
+    )
+    with pytest.raises(ValueError):
+        rules(broken)

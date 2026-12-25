@@ -970,6 +970,9 @@ def _tight_skewed() -> np.ndarray:
     return rounded
 
 
+# scipy 1.11, the declared floor, tries saturated lambdas while it searches and
+# says so; 1.17 does not. The warning is about the search, not about a result.
+@pytest.mark.filterwarnings("ignore::RuntimeWarning:scipy")
 @pytest.mark.parametrize(("make", "usl"), [(_drifting, 10.3), (_tight_skewed, 10.4)])
 def test_a_box_cox_that_collapses_the_data_is_refused_for_that_reason(
     make: object, usl: float
@@ -1009,3 +1012,32 @@ def test_a_box_cox_failure_without_a_full_stop_still_ends_its_sentence(
     assert "the transform is unusable. The ISO 22514 percentile method" in (
         analysis.rationale
     )
+
+
+# ---------------------------------------------------------------------------
+# alpha reaches every verdict, and the small-sample line (T-0111)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("n", "expected"), [(99, True), (100, False)])
+def test_percentile_tails_are_flagged_below_a_hundred(n: int, expected: bool) -> None:
+    data = np.exp(np.random.default_rng(4).normal(1.0, 0.5, n))
+    report = percentile_capability(data, lsl=0.05, usl=90.0)
+    codes = {w.code for w in report.warnings}
+    assert ("nonnormal.small-sample-tails" in codes) is expected
+
+
+def test_alpha_reaches_every_normality_verdict_box_cox_gives() -> None:
+    data = np.exp(np.random.default_rng(4).normal(1.0, 0.5, 80))
+    strict = box_cox_capability(data, lsl=0.05, usl=90.0, alpha=1e-6)
+    loose = box_cox_capability(data, lsl=0.05, usl=90.0, alpha=0.999)
+    assert strict.normality_after.normal and not loose.normality_after.normal
+    assert strict.capability.normality is not None
+    assert loose.capability.normality is not None
+    assert strict.capability.normality.normal and not loose.capability.normality.normal
+
+
+def test_alpha_decides_the_path_analyze_takes() -> None:
+    data = np.random.default_rng(3).gamma(9.0, 1.0, size=60)
+    assert analyze_capability(data, lsl=0.1, usl=40.0, alpha=1e-6).path == "normal"
+    assert analyze_capability(data, lsl=0.1, usl=40.0, alpha=0.999).path != "normal"

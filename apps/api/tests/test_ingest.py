@@ -90,6 +90,15 @@ def test_oversized_file_is_413(
     assert resp.status_code == 413
 
 
+@pytest.mark.parametrize(("spare", "status"), [(0, 200), (-1, 413)])
+def test_the_upload_limit_is_inclusive(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, spare: int, status: int
+) -> None:
+    monkeypatch.setattr("capstat_api.routers.ingest.MAX_BYTES", len(CSV) + spare)
+    resp = client.post("/ingest", files={"file": ("data.csv", CSV, "text/csv")})
+    assert resp.status_code == status
+
+
 class _RecordingUpload:
     """Stands in for ``UploadFile`` and remembers how much it handed over.
 
@@ -195,6 +204,7 @@ def test_a_cp1252_file_is_read_and_the_encoding_is_named(client: TestClient) -> 
 
     assert [c["name"] for c in body["columns"]] == ["größe", "wert"]
     assert any("cp1252" in w for w in _messages(body))
+    assert "ingest.encoding-detected" in {w["code"] for w in body["warnings"]}
 
 
 def test_a_utf8_bom_does_not_stick_to_the_first_column_name(
@@ -225,6 +235,7 @@ def test_a_multi_sheet_workbook_says_which_sheet_it_read(client: TestClient) -> 
     ).json()
     assert [c["name"] for c in body["columns"]] == ["m"]
     assert any("2 sheets" in w and "measurements" in w for w in _messages(body))
+    assert "ingest.sheet-selected" in {w["code"] for w in body["warnings"]}
 
 
 def test_a_text_column_holding_commas_is_not_turned_into_numbers(

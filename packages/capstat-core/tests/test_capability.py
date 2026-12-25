@@ -603,3 +603,53 @@ def test_a_sample_too_small_to_test_for_normality_says_so() -> None:
     enough = capability(rng.normal(5.0, 1.0, size=40), lsl=0.0, usl=10.0)
     assert enough.normality is not None
     assert not any("normality assessment needs" in w for w in enough.warnings)
+
+
+# ---------------------------------------------------------------------------
+# Defaults and boundaries (T-0111)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("n", [2, 5])
+def test_subgroups_are_pooled_unless_told_otherwise(n: int) -> None:
+    data = _drifting_subgroups(n=n)
+    report = capability(data, lsl=80.0, usl=120.0)
+    assert report.within_method == "pooled"
+    # From its definition: root mean within variance, unbiased by c4 at the
+    # k(n - 1) degrees of freedom it was pooled from.
+    df = data.shape[0] * (n - 1)
+    pooled = math.sqrt(data.var(axis=1, ddof=1).mean()) / c4(df + 1)
+    assert report.sigma_within == pytest.approx(pooled, rel=1e-12)
+
+
+def test_individuals_use_the_moving_range_unless_told_otherwise() -> None:
+    report = capability(NIST_DATA * 5, lsl=8.0, usl=24.0)
+    assert report.within_method == "moving_range"
+
+
+def test_the_moving_range_on_pairs_is_flagged() -> None:
+    report = capability(
+        _drifting_subgroups(n=2), lsl=80.0, usl=120.0, within_method="moving_range"
+    )
+    assert "capability.moving-range-on-subgroups" in {w.code for w in report.warnings}
+
+
+def test_eight_readings_are_enough_to_test_normality() -> None:
+    data = _drifting_subgroups(n=1).ravel()
+    assert capability(data[:8], lsl=80.0, usl=120.0).normality is not None
+    assert capability(data[:7], lsl=80.0, usl=120.0).normality is None
+
+
+def test_rbar_d2_works_up_to_the_largest_subgroup() -> None:
+    data = _drifting_subgroups(n=MAX_SUBGROUP_SIZE)
+    report = capability(data, lsl=80.0, usl=120.0, within_method="rbar_d2")
+    rbar = np.ptp(data, axis=1).mean()
+    assert report.sigma_within == pytest.approx(rbar / 3.931, rel=5e-4)
+
+
+def test_alpha_reaches_the_normality_verdict() -> None:
+    data = np.random.default_rng(3).gamma(9.0, 1.0, size=60)
+    strict = capability(data, lsl=0.0, usl=40.0, alpha=1e-6)
+    loose = capability(data, lsl=0.0, usl=40.0, alpha=0.999)
+    assert strict.normality is not None and loose.normality is not None
+    assert strict.normality.normal and not loose.normality.normal

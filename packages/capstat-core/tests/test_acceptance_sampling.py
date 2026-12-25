@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 from fractions import Fraction
+from typing import Any
 
 import numpy as np
 import pytest
@@ -35,6 +36,7 @@ from capstat_core import (
     probability_of_acceptance,
     quality_for_acceptance,
 )
+from capstat_core.acceptance_sampling import SamplingModel
 from conftest import REFERENCES
 from scipy import stats
 
@@ -1012,3 +1014,79 @@ def test_a_lot_too_small_to_draw_from_reports_that_no_plan_exists() -> None:
         design_single_sampling_plan(0.01, 0.5, lot_size=3)
     with pytest.raises(ValueError, match="capped at the lot size, 3"):
         design_single_sampling_plan(0.01, 0.5, lot_size=3)
+
+
+# ---------------------------------------------------------------------------
+# What the report names, and its defaults and edges (T-0111)
+# ---------------------------------------------------------------------------
+
+
+def test_the_report_quotes_the_quality_accepted_half_the_time() -> None:
+    plan = SamplingPlan(sample_size=52, acceptance_number=3, lot_size=10_000)
+    report = evaluate_plan(plan, 0.01, 0.12)
+    accepted = float(stats.binom.cdf(3, 52, report.indifference_quality))
+    assert accepted == pytest.approx(0.5, abs=1e-9)
+    # ATI at the AQL, from its definition: n + (1 - Pa)(N - n).
+    pa = float(stats.binom.cdf(3, 52, 0.01))
+    assert report.ati_at_aql == pytest.approx(52 + (1 - pa) * (10_000 - 52))
+
+
+def test_design_defaults_to_a_consumer_risk_of_ten_percent() -> None:
+    assert design_single_sampling_plan(0.01, 0.08) == design_single_sampling_plan(
+        0.01, 0.08, producer_risk=0.05, consumer_risk=0.10
+    )
+    assert design_single_sampling_plan(0.01, 0.08) != design_single_sampling_plan(
+        0.01, 0.08, consumer_risk=0.05
+    )
+
+
+def test_a_lot_quality_that_floating_point_undershoots_is_still_a_whole_number() -> (
+    None
+):
+    """100 * 0.29 is 28.999999999999996; truncated, the lot would hold 28."""
+    plan = SamplingPlan(sample_size=20, acceptance_number=1, lot_size=100)
+    assert probability_of_acceptance(plan, 0.29, model="hypergeometric") == (
+        pytest.approx(float(stats.hypergeom.cdf(1, 100, 29, 20)))
+    )
+
+
+@pytest.mark.parametrize(
+    ("n", "model", "warned"),
+    [
+        (10, "binomial", False),  # exactly the 10 % rule of thumb
+        (11, "binomial", True),
+        (50, "hypergeometric", False),  # exact at any fraction
+    ],
+)
+def test_the_binomial_is_questioned_above_a_tenth_of_the_lot(
+    n: int, model: SamplingModel, warned: bool
+) -> None:
+    plan = SamplingPlan(sample_size=n, acceptance_number=1, lot_size=100)
+    codes = {w.code for w in inspect_lot(plan, 0, model=model).warnings}
+    assert ("sampling.sample-fraction-too-large" in codes) is warned
+
+
+def test_design_searches_past_an_acceptance_number_of_fifty() -> None:
+    """Close quality levels need large plans; stopping early called them
+    impossible."""
+    plan = design_single_sampling_plan(0.05, 0.07)
+    assert plan.acceptance_number > 50
+    assert stats.binom.cdf(plan.acceptance_number, plan.sample_size, 0.05) >= 0.95
+    assert stats.binom.cdf(plan.acceptance_number, plan.sample_size, 0.07) <= 0.10
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"producer_risk": 1.0}, {"consumer_risk": 1.0}, {"producer_risk": 0.0}],
+)
+def test_a_certain_risk_is_refused(kwargs: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="risk"):
+        design_single_sampling_plan(0.01, 0.08, **kwargs)
+
+
+def test_two_equal_quality_levels_discriminate_nothing() -> None:
+    plan = SamplingPlan(sample_size=52, acceptance_number=3)
+    with pytest.raises(ValueError):
+        evaluate_plan(plan, 0.05, 0.05)
+    with pytest.raises(ValueError):
+        design_single_sampling_plan(0.05, 0.05)

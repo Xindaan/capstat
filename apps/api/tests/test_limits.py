@@ -192,3 +192,64 @@ def test_a_body_arriving_in_several_chunks_is_reassembled() -> None:
         "more_body": False,
     }
     assert received[1] == {"type": "http.disconnect"}
+
+
+@pytest.mark.parametrize(("last", "status"), [(b"34", None), (b"345", 413)])
+def test_the_ceiling_is_the_sum_of_the_chunks_and_inclusive(
+    last: bytes, status: int | None
+) -> None:
+    """Three chunks, each far below ten bytes; only their sum crosses it.
+
+    TestClient hands the whole body over in one message, so counting only the
+    latest chunk went unnoticed by every test above.
+    """
+    sent: list[Message] = []
+    reached: list[Message] = []
+
+    async def inner(scope: Message, receive: Any, send: Any) -> None:
+        reached.append(await receive())
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    parts = iter([(b"1234", True), (b"5612", True), (last, False)])
+
+    async def receive() -> Message:
+        body, more = next(parts)
+        return {"type": "http.request", "body": body, "more_body": more}
+
+    scope: Message = {"type": "http", "path": "/compute/descriptive", "headers": []}
+    asyncio.run(ComputeBodyLimit(inner, max_bytes=10)(scope, receive, send))
+    if status is None:
+        assert [m["body"] for m in reached] == [b"1234561234"]
+    else:
+        assert reached == []
+        assert sent[0]["status"] == status
+
+
+# --- Who may call the API from a browser (T-0111, TQ-16) --------------------
+
+
+def _allowed(origin: str) -> bool:
+    response = TestClient(create_app()).get("/health", headers={"origin": origin})
+    assert "access-control-allow-credentials" not in response.headers
+    return response.headers.get("access-control-allow-origin") == origin
+
+
+def test_only_the_local_dev_server_may_call_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CAPSTAT_CORS_ORIGINS", raising=False)
+    assert _allowed("http://localhost:3000")
+    assert _allowed("http://127.0.0.1:3000")
+    assert not _allowed("http://localhost:3001")
+    assert not _allowed("https://example.org")
+
+
+def test_configured_origins_replace_the_default_and_may_be_spaced(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CAPSTAT_CORS_ORIGINS", "https://a.example , https://b.example,")
+    assert _allowed("https://a.example")
+    assert _allowed("https://b.example")
+    assert not _allowed("http://localhost:3000")

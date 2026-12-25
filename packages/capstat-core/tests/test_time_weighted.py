@@ -501,3 +501,23 @@ def test_charts_are_immutable(chart: object) -> None:
     result = chart([1.0, 2.0, 3.0], target=2.0, sigma=1.0)  # type: ignore[operator]
     with pytest.raises(AttributeError):
         result.target = 0.0
+
+
+# ---------------------------------------------------------------------------
+# On the line is not over it (T-0111)
+# ---------------------------------------------------------------------------
+
+
+def test_a_cusum_exactly_at_the_decision_interval_does_not_signal() -> None:
+    """k = 0.5, h = 5: eleven points at one sigma bank 0.5 each, all exact in
+    binary, so the tenth reaches 5.0 and only the eleventh exceeds it."""
+    for sign in (1.0, -1.0):
+        chart = cusum_chart([sign] * 11, target=0.0, sigma=1.0)
+        assert chart.violations == (10,)
+
+
+def test_an_ewma_exactly_on_its_limit_does_not_signal() -> None:
+    """lambda = 1 is a Shewhart chart with limits at exactly +/-3 sigma."""
+    chart = ewma_chart([3.0, -3.0, 0.0], target=0.0, sigma=1.0, lmbda=1.0)
+    assert (chart.lower[0], chart.upper[0]) == (-3.0, 3.0)
+    assert chart.violations == ()

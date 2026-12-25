@@ -34,6 +34,15 @@ sources:
       Statistic cross-validated against scipy.stats.anderson, an independent
       implementation, on all nine NIST StRD univariate datasets (see
       test_normality.py).
+  anderson_darling_end_to_end:
+    title: >
+      statsmodels 0.15.0, statsmodels.stats.diagnostic.normal_ad (BSD-3-Clause)
+    url: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.normal_ad.html
+    note: >
+      An implementation written independently of capstat's. Run once on the
+      samples of the `ad-small-sample-end-to-end` case; statsmodels is not a
+      dependency. It takes the raw readings, so it covers the small-sample
+      adjustment as well as the p-value.
   anderson_darling_pvalue:
     title: >
       D'Agostino, R. B., & Stephens, M. A. (1986). Goodness-of-Fit Techniques.
@@ -155,6 +164,54 @@ cases:
       boundaries: [0.2, 0.34, 0.6]
     tolerance:
       abs: 5.0e-3
+
+  - id: ad-small-sample-end-to-end
+    method: anderson_darling
+    description: >
+      Raw readings in, statistic and p-value out, for samples of 8 to 20 --
+      where the adjustment 1 + 0.75/n + 2.25/n^2 moves the statistic by up to
+      13 % -- chosen so that each of the four p-value branches is used. The
+      adjusted statistic and its branch are noted beside each sample.
+    samples:
+      - name: eight  # A*^2 = 0.507, branch 3
+        data:
+          [9.71, 9.85, 9.92, 9.98, 10.01, 10.05, 10.12, 10.55]
+        statistic: 0.4492157299891666
+        p_value: 0.20045290980774677
+      - name: nearly-perfect  # A*^2 = 0.085, branch 1
+        data:
+          [-1.64, -1.04, -0.67, -0.39, -0.13, 0.13, 0.39, 0.67, 1.04, 1.64]
+        statistic: 0.07709718046498182
+        p_value: 0.9984660844330266
+      - name: slightly-uneven  # A*^2 = 0.130, branch 1
+        data:
+          [8.1, 8.9, 9.3, 9.6, 9.7, 10.0, 10.4, 10.5, 11.2, 11.6]
+        statistic: 0.11861344582760402
+        p_value: 0.9827713981667335
+      - name: weights-of-11-men  # A*^2 = 1.029, branch 4
+        data:
+          [148, 154, 158, 160, 161, 162, 166, 170, 182, 195, 236]
+        statistic: 0.946771879598888
+        p_value: 0.010454024005147656
+      - name: twelve  # A*^2 = 0.473, branch 3
+        data:
+          [1.2, 1.9, 2.3, 2.6, 2.8, 3.1, 3.6, 4.0, 4.4, 5.3, 6.9, 8.8]
+        statistic: 0.43886248173725306
+        p_value: 0.2427209189130649
+      - name: twenty  # A*^2 = 0.281, branch 2
+        data:
+          [4.9, 5.1, 5.2, 5.4, 5.5, 5.6, 5.6, 5.8, 5.9, 6.0, 6.1, 6.2, 6.4,
+           6.5, 6.7, 6.8, 7.0, 7.3, 7.6, 8.4]
+        statistic: 0.26942202599321874
+        p_value: 0.6411017411434141
+      - name: one-far-out  # A*^2 = 6.41, branch 4
+        data:
+          [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2,
+           2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 40.0]
+        statistic: 6.148751142857204
+        p_value: 9.80789399204261e-16
+    tolerance:
+      rel: 1.0e-9
 
   # -------------------------------------------------------------------------
   # Readings rounded to a gauge resolution (T-0097, CAP-6).

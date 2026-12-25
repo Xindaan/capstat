@@ -215,3 +215,11 @@ def test_bias_corrected_shape_statistics_need_more_observations() -> None:
 def test_describe_needs_two_observations() -> None:
     with pytest.raises(ValueError, match="at least 2 observation"):
         describe([1.0])
+
+
+def test_the_summary_quotes_excess_kurtosis(sample: np.ndarray) -> None:
+    """Zero for a normal sample, not three. The field check above compares the
+    summary with a function that shares its default, so it could not tell."""
+    assert describe(sample).kurtosis == pytest.approx(
+        stats.kurtosis(sample, fisher=True), rel=1e-12
+    )

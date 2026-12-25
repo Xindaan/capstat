@@ -9,6 +9,8 @@ worked examples -- one biased, one not.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import numpy.typing as npt
 import pytest
@@ -166,3 +168,10 @@ def test_report_is_immutable() -> None:
     with pytest.raises(AttributeError):
         report.bias = 0.0  # type: ignore[misc]
     assert isinstance(report, BiasReport)
+
+
+def test_identical_readings_on_the_reference_have_no_p_value() -> None:
+    """0/0 is not "certain" (p = 0) and not "no bias at all" (p = 1)."""
+    report = bias([3.3] * 7, 3.3)
+    assert report.bias == 0.0
+    assert math.isnan(report.p_value) and math.isnan(report.t_statistic)

@@ -70,37 +70,40 @@
   flatters coarse-resolution data; ANOVA reacts correctly. A fix needs a
   resolution criterion with a reference (AIAG's resolution rule, recalled, not
   checked) -- a caveat or a pointer to ANOVA, not a new threshold invented here.
-- T-0111 **Test-suite strength: what the mutants found.** Kill rate 66 % of
-  509 mutants (71 % without equivalents). High: TQ-1 / CHART-10 (R, S and MR
-  chart upper limits unpinned -- a x1.4 UCL passes all 677 tests); TQ-3 (the
-  interaction-kept branch of Gage R&R: the only test has no operator effect,
-  so var_operator is clamped to 0 and p*r -> o*r survives; re-measured here,
-  the code itself is correct); TQ-12 (26 of 49 API wiring mutants survive --
-  optional request fields can be dropped); TQ-13 (CLI output values largely
-  unpinned). Medium: TQ-18 (59 of 65 warning codes, the T-0074 contract, can
-  be renamed), TQ-4, TQ-5, TQ-7, TQ-8, TQ-10, TQ-15, TQ-19, TQ-22, TQ-23, TQ-27.
+- T-0113 **Release and CI hardening: what needs the maintainer.** The parts that
+  only touch this repository are done (see Done, 2026-12-25). Open, because each
+  changes how a release is made or what GitHub enforces:
+  * ARCH-17 / ARCH-12 with T-0082, together or not at all: `main` has no required
+    checks, and `publish` does not ask whether CI passed on the tagged commit.
+    Today every release PR gets its CI run only through the hand-made `uv.lock`
+    commit, so automating that stamp first would remove the one run there is.
+    Proposal, in this order: (1) a step in `publish.yml` that reads the
+    check-runs of the tag's commit and stops unless all are green (needs
+    `checks: read`); (2) split `publish.yml` into a build job without
+    `id-token` and an upload job that runs nothing but the PyPI action; (3) then
+    let release-please stamp `uv.lock` and `apps/web/package-lock.json` through
+    its `toml` and `json` updaters (tried offline in the review, ARCH-1); (4) require the `test`, `docs`, `images` and
+    `web` checks on `main`.
+  * ARCH-8: no job starts the system as shipped. The two images are built and
+    never run, and the browser suite mocks the API. Proposal: in the `images`
+    job, `docker compose up -d --wait`, then one POST to `/compute/capability`
+    and one GET of the web page. Not added: it could not be tried here.
 
-- T-0113 **Release and CI hardening.** ARCH-4: Dependabot covers `uv` and
-  Actions, not npm or Docker. ARCH-8: see T-0099. ARCH-14: the published wheel
-  and sdist carry no LICENSE file (the copyright line is in METADATA, the
-  permission text is not). ARCH-16: pytest does not fail on numpy
-  RuntimeWarnings (one test fails with `-W error::RuntimeWarning`, see T-0097).
-  ARCH-17 (narrowed) / ARCH-12: `main` is unprotected and `publish` does not
-  ask whether CI passed on the tag; in practice every release PR from 0.4.0 to
-  0.4.4 had green CI only because of the hand-made `uv.lock` commit -- so
-  automating that stamp (T-0082) removes the one CI run on the release tree,
-  and the two must be fixed together. OIDC token scoped to the whole job. ARCH-5: the declared numpy/scipy floors are never
-  tested (9 test-side failures at the floor). ARCH-10: the release gates have
-  no tests. ARCH-2: `apps/web/package-lock.json` still says 0.3.0.
+- T-0114 **For the maintainer: a hard rule that forbids what was built
+  (ARCH-15).** `AGENTS.md` and `CONTRIBUTING.md` say "Do not build anything
+  PLAN.md marks out of scope for v0.1"; that list names acceptance sampling,
+  which has been built, released and documented since. The rule is the
+  maintainer's, so it is not edited here. Proposal: "Do not build anything
+  PLAN.md marks out of scope", and in PLAN.md retitle the list "Out of scope"
+  and drop acceptance sampling from it. The rest of T-0114 is done (see Done).
 
-- T-0114 **Documentation drift.** ARCH-6 (README status v0.2.1, `mkdocs serve`
-  port), ARCH-7 (uploads over 1 MiB are spooled to disk; README and
-  `docs/deployment.md:193` say never),
-  ARCH-13 (API reference omits 26 of 87 exports, all of acceptance sampling),
-  CHART-8 (run-rule false-alarm cost quoted as flagged-point share, not ARL;
-  WE ARL0 measured 91.8), CHART-17 ("reproduced exactly"), CHART-13 (README on
-  k-of-m causality), ARCH-15 (AGENTS.md forbids what PLAN.md lists as out of
-  scope for v0.1, and acceptance sampling is built).
+- T-0129 **Run rules 5 and 6 at the start of a live chart (CHART-13).** A k-of-m
+  rule looks only at full windows, so `[2.5, 2.5]` fires nothing and the flag on
+  its second point appears once a third point exists. A finished series is judged
+  correctly; a chart extended reading by reading signals one point late, at the
+  very start only. The README says so since 2026-12-25. Fixing it (judge partial
+  windows of the first `m - 1` points) changes verdicts on series shorter than
+  `m`, so it needs a decision. The same holds for Western Electric 2 and 3.
 
 - T-0115 **For the maintainer, report only: the steering files are mostly
   history.** (ARCH-9.) TASK.md 2462 lines, STATE.md 774 lines against the
@@ -547,6 +550,39 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0111 (2026-12-25) **Test-suite strength: the surviving mutants of the third
+  review.** 143 mutants, the review's named ones plus neighbours, run against the
+  suite as it was: 30 caught, 112 survived, one did not apply.
+  * New: chart limits against the published factor table (R, s, MR, both means
+    charts); Gage R&R with every component positive and three different
+    dimensions; Anderson-Darling end to end against statsmodels 0.15.0; the
+    boundary of each caveat; one raising and one silent call for each of 65
+    warning codes; every optional request field against the core; the CLI's
+    printed numbers; body limits across chunks; CORS.
+  * Found on the way and fixed: `capstat capability --target` promised Cpm and
+    never printed it. It does now, in the text report and as `cpm` in `--json`.
+  * Negative probes against the new tests: unfinished, 12 of 12 caught so far
+    (the run was stopped to free the machine).
+
+- T-0113 (2026-12-25) **Release and CI hardening, the part inside the repository.**
+  * ARCH-14: wheel and sdist carry `LICENSE` (seen in a local build of both).
+  * ARCH-16: a numpy RuntimeWarning fails the test that caused it.
+  * ARCH-10: tests for both release scripts, without network. The lock check sent
+    people to `uv lock` when only the tag was wrong; fixed.
+  * ARCH-5: CI job on the oldest numpy and scipy the package declares. Tried
+    locally on numpy 1.26.0, scipy 1.11.1, Python 3.11.
+  * ARCH-4: Dependabot also covers npm and the Docker base images. It opens pull
+    requests once this is on `main`.
+  * ARCH-2 was already settled: `package-lock.json` says 0.5.0.
+  * What changes how a release is made stays in the backlog.
+
+- T-0114 (2026-12-25) **Documentation drift.** ARCH-6 (version in the README
+  status, docs preview port, routes, workflow names, CI gates, Node version),
+  ARCH-7 (an upload over 1 MB passes through a temporary file; measured: rolled
+  over at 1.2 MB, closed after the request), ARCH-13 (API reference complete,
+  with a test), CHART-8 (run rules quoted as run lengths: 370 / 115 / 90 / 74
+  points, `scripts/simulate_caveats.py`), CHART-13 and CHART-17 (wording).
 
 - T-0112 (2026-12-25) **Caveats the data would justify but nobody raised.** All four
   confirmed in the code first. Every threshold has a source; the figures quoted

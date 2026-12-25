@@ -177,6 +177,7 @@ def _cmd_capability(args: argparse.Namespace, out: Any) -> int:
             "cpk": report.cpk,
             "pp": report.pp,
             "ppk": report.ppk,
+            "cpm": report.cpm,
         }
         caveats = list(report.warnings)
         path = f"subgroups of {args.subgroup_size}"
@@ -196,6 +197,7 @@ def _cmd_capability(args: argparse.Namespace, out: Any) -> int:
             "cpk": within.cpk if within else None,
             "pp": analysis.pp,
             "ppk": analysis.ppk,
+            "cpm": within.cpm if within else None,
         }
         caveats = list(analysis.warnings)
         path = analysis.path
@@ -221,6 +223,8 @@ def _cmd_capability(args: argparse.Namespace, out: Any) -> int:
     print(f"Column {name!r}, {len(values)} measurements — {path}", file=out)
     print(f"  Cp  {_fmt(indices['cp'])}    Pp  {_fmt(indices['pp'])}", file=out)
     print(f"  Cpk {_fmt(indices['cpk'])}    Ppk {_fmt(indices['ppk'])}", file=out)
+    if args.target is not None:
+        print(f"  Cpm {_fmt(indices['cpm'])}", file=out)
     _print_caveats(notes + caveats, out)
     return EXIT_OK
 

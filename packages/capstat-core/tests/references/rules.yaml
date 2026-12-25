@@ -77,6 +77,20 @@ cases:
     tolerance:
       rel: 0.35   # a simulated rate over a finite sample; the order is the point
 
+  - id: false-alarm-run-lengths
+    method: run_rules
+    description: >
+      Points until the first false alarm on a stable process, on average (the
+      in-control average run length). Simulated with
+      scripts/simulate_caveats.py: 4,000 series, standard error 1.4 and 1.1
+      points. The test repeats it with 600 series, whose standard error is 4 %;
+      the tolerance is a little under four of those.
+    expected:
+      western_electric: 90
+      nelson_all_eight: 74
+    tolerance:
+      rel: 0.15
+
   - id: eight-versus-nine-on-one-side
     method: run_rules
     description: >

@@ -492,3 +492,49 @@ def test_a_rejected_lot_cannot_claim_acceptance_at_a_tighter_aql() -> None:
     assert LotResult(accepted=True, accepted_at_tighter_aql=False).accepted
     assert LotResult(accepted=False, accepted_at_tighter_aql=False).accepted is False
     assert LotResult(accepted=False).accepted_at_tighter_aql is None
+
+
+# ---------------------------------------------------------------------------
+# The defaults, reached with nothing overridden (T-0111)
+# ---------------------------------------------------------------------------
+
+
+def test_the_defaults_are_the_standards() -> None:
+    assert SwitchingRules() == SwitchingRules(
+        tighten_on_non_acceptable=2,
+        within_consecutive_lots=5,
+        relax_after_consecutive_acceptable=5,
+        discontinue_on_non_accepted=5,
+        reduce_at_switching_score=30,
+    )
+
+
+@pytest.mark.parametrize("acceptance_number", [0, 1])
+def test_fifteen_accepted_lots_earn_reduced_inspection(acceptance_number: int) -> None:
+    """At two points a lot the score reaches 30 on lot 15, and "30 or more" is
+    the rule: lot 16 is the first inspected under reduced."""
+    history = apply_switching_rules(
+        [A] * 16,
+        acceptance_number=acceptance_number,
+        reduced_inspection_authorised=True,
+    )
+    assert history.steps[13].switching_score == 28
+    assert history.steps[14].switching_score == 30
+    assert severities(history) == ["normal"] * 15 + ["reduced"]
+    assert "scheme.ends-reduced" in {w.code for w in history.warnings}
+
+
+def test_each_spell_of_tightened_inspection_counts_from_zero() -> None:
+    """Three rejects in one spell and two in the next are five in all, but the
+    standard counts within a spell: the product is not discontinued."""
+    first = [R] * 3 + [A] * 5
+    second = [R, R] + [R] * 2
+    history = apply_switching_rules(first + second, start="tightened")
+    assert history.steps[7].severity_after == "normal"
+    assert history.final_severity == "tightened"
+
+
+def test_a_window_no_wider_than_its_count_is_allowed() -> None:
+    rules = SwitchingRules(tighten_on_non_acceptable=2, within_consecutive_lots=2)
+    assert apply_switching_rules([R, A, R], rules=rules).final_severity == "normal"
+    assert apply_switching_rules([R, R], rules=rules).final_severity == "tightened"
