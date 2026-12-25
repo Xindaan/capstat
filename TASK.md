@@ -12,6 +12,12 @@
   the work landed; a stale Doing block is the one that costs a session.)
 
 ## Backlog
+- T-0130 **Three major web updates that fail CI (seen 2026-12-25).**
+  * vitest 5 (PR #67) needs `@types/node` newer than 20; retry once PR #70 is in.
+  * eslint 10 (PR #68): `eslint-plugin-react` calls the removed
+    `context.getFilename`; waits for a plugin release that supports eslint 10.
+  * typescript 7 (PR #69): `openapi-typescript` 7.13.0 does not accept it.
+
 - **Third review 2026-10-01 (Opus 5.5 orchestrating nine Sonnet reviewers and
   four Opus verification gates; source read plus execution, a live browser
   run, and 589 hand-made mutants including a 65-mutant warning-code sweep).**
@@ -84,26 +90,6 @@
     let release-please stamp `uv.lock` and `apps/web/package-lock.json` through
     its `toml` and `json` updaters (tried offline in the review, ARCH-1); (4) require the `test`, `docs`, `images` and
     `web` checks on `main`.
-  * ARCH-8: no job starts the system as shipped. The two images are built and
-    never run, and the browser suite mocks the API. Proposal: in the `images`
-    job, `docker compose up -d --wait`, then one POST to `/compute/capability`
-    and one GET of the web page. Not added: it could not be tried here.
-
-- T-0114 **For the maintainer: a hard rule that forbids what was built
-  (ARCH-15).** `AGENTS.md` and `CONTRIBUTING.md` say "Do not build anything
-  PLAN.md marks out of scope for v0.1"; that list names acceptance sampling,
-  which has been built, released and documented since. The rule is the
-  maintainer's, so it is not edited here. Proposal: "Do not build anything
-  PLAN.md marks out of scope", and in PLAN.md retitle the list "Out of scope"
-  and drop acceptance sampling from it. The rest of T-0114 is done (see Done).
-
-- T-0129 **Run rules 5 and 6 at the start of a live chart (CHART-13).** A k-of-m
-  rule looks only at full windows, so `[2.5, 2.5]` fires nothing and the flag on
-  its second point appears once a third point exists. A finished series is judged
-  correctly; a chart extended reading by reading signals one point late, at the
-  very start only. The README says so since 2026-12-25. Fixing it (judge partial
-  windows of the first `m - 1` points) changes verdicts on series shorter than
-  `m`, so it needs a decision. The same holds for Western Electric 2 and 3.
 
 - T-0115 **For the maintainer, report only: the steering files are mostly
   history.** (ARCH-9.) TASK.md 2462 lines, STATE.md 774 lines against the
@@ -550,6 +536,38 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0114 / ARCH-15 (2026-12-25) **The out-of-scope rule no longer forbids what was
+  built.** Decided by the maintainer: `AGENTS.md` and `CONTRIBUTING.md` say "Do
+  not build anything PLAN.md marks out of scope", without "for v0.1", and the
+  list in `PLAN.md` no longer names acceptance sampling.
+
+- T-0113 / ARCH-8 (2026-12-25) **CI starts the containers it builds.** The
+  `images` job loads both images, runs `docker compose up --no-build --wait`,
+  posts five readings to `/compute/capability` (Cp and Pp checked against values
+  worked out by hand) and fetches the web page; logs on failure, always shut down.
+  * Tried here without Docker: the two check steps, taken from the workflow file,
+    against the real API and the standalone web server. They fail on a wrong
+    number, a refused request and a server that is down.
+  * Not tried: the container part. The first CI run on GitHub shows it.
+
+- T-0129 (2026-12-25) **k-of-m run rules signal with the reading that completes
+  them.** Decided by the maintainer: at once, not after a full window.
+  * Nelson 5 and 6, Western Electric 2 and 3 count back from each reading, over
+    what exists: `[2.5, 2.5]` flags the second point. Below `k` nothing fires.
+  * What changes: series shorter than `m` can now signal, and in longer ones an
+    early point is flagged beside the later one (`[2.5, 2.5, 2.5]`: points 2 and
+    3, before only 3). From the `m`-th reading on nothing changes, and no series
+    of `m` or more readings changes between "signal" and "no signal" (old and
+    new code compared on 40,000 random cases, new code also against a count
+    straight from the wording). The default, Nelson 1-4, is not affected.
+  * The other rules have no such gap, their `k` is their `m`. A test extends
+    charts reading by reading and holds that for all twelve rules.
+  * False-alarm figures simulated again, now with 20,000 series: 119 / 91 / 73
+    points to the first false alarm. Old and new code agree within the error;
+    the former 115 / 90 / 74 were 4,000 series' noise.
+  * Negative probes: 10 of 10 caught, the old code among them.
+  * Not marked as breaking: release-please would then propose 1.0.0.
 
 - T-0111 (2026-12-25) **Test-suite strength: the surviving mutants of the third
   review.** 143 mutants, the review's named ones plus neighbours, run against the

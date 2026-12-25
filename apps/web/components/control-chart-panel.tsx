@@ -30,7 +30,7 @@ type State =
  * Rules 1-4 by default: beyond 3 sigma, 9 on one side, 6 trending, 14
  * alternating. Nelson's own advice is against running all eight at once, and
  * simulation says what that costs -- on in-control data the full set raises its
- * first false alarm after about 74 points, rule 1 alone after 370. The others
+ * first false alarm after about 73 points, rule 1 alone after 370. The others
  * are one click away, which is the point of this control, but they are not the
  * default.
  */
@@ -472,7 +472,7 @@ function RuleSelector({
         {selected.length > DEFAULT_RULES.length && (
           <span className="text-xs text-amber-700 dark:text-amber-400">
             More rules means more false alarms: on in-control data the full set
-            of eight raises its first one after about 74 points on average, rule
+            of eight raises its first one after about 73 points on average, rule
             1 alone after 370.
           </span>
         )}

@@ -13,7 +13,7 @@
   share of its points is flagged, for four sets of rules.
 
 Everything runs through the public functions, so the figures describe the
-library and not a second implementation. Seeded; takes a few minutes.
+library and not a second implementation. Seeded; takes about ten minutes.
 """
 
 from __future__ import annotations
@@ -97,7 +97,9 @@ def run_lengths(
         )
 
 
-def run_rule_cost(rng: np.random.Generator, series: int = 4000) -> None:
+def run_rule_cost(
+    rng: np.random.Generator, series: int = 20_000, stretches: int = 2000
+) -> None:
     """Average run length and flagged share of the rule sets, stable process."""
     print("run rules on a stable process with known limits")
     limits = ControlLimits(center=0.0, lower=-3.0, upper=3.0)
@@ -117,18 +119,18 @@ def run_rule_cost(rng: np.random.Generator, series: int = 4000) -> None:
         first = np.empty(series)
         for i in range(series):
             z = rng.normal(size=250)
-            # The last points of a stretch are not final: a pattern may still
-            # complete there. Lengthen until the first signal is clear of them.
-            while not (found := signals(z, rules)) or found[0] >= z.size - 20:
+            while not (found := signals(z, rules)):
                 z = np.concatenate([z, rng.normal(size=250)])
             first[i] = found[0] + 1
-        flagged = sum(
-            len(set(signals(rng.normal(size=1000), rules))) for _ in range(400)
+        flagged = np.array(
+            [len(set(signals(rng.normal(size=1000), rules))) for _ in range(stretches)]
         )
         error = first.std() / math.sqrt(series)
+        share_error = flagged.std() / math.sqrt(stretches) / flagged.mean()
         print(
             f"  {name:21s} first false alarm after {first.mean():.0f} points "
-            f"(+-{error:.1f}), 1 point in {400_000 / flagged:.0f} flagged"
+            f"(+-{error:.1f}), 1 point in {1000 / flagged.mean():.0f} flagged "
+            f"(+-{share_error:.1%})"
         )
 
 
