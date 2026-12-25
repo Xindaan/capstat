@@ -76,10 +76,10 @@
   flatters coarse-resolution data; ANOVA reacts correctly. A fix needs a
   resolution criterion with a reference (AIAG's resolution rule, recalled, not
   checked) -- a caveat or a pointer to ANOVA, not a new threshold invented here.
-- T-0113 **For the maintainer: required checks on `main`.** A repository setting,
-  the last open part. List, command and side effects: `docs/deployment.md`,
-  "Required checks on `main`". Afterwards nothing reaches `main` without green
-  checks, steering files included.
+- T-0113 **Required checks on `main`: decided against for now (maintainer,
+  2026-12-25).** `publish` checks CI itself, and direct pushes of the steering
+  files stay possible. List, command and side effects, should that change:
+  `docs/deployment.md`, "Required checks on `main`".
 
 - T-0115 **For the maintainer, report only: the steering files are mostly
   history.** (ARCH-9.) TASK.md 2462 lines, STATE.md 774 lines against the

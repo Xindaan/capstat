@@ -30,7 +30,7 @@ byte-verified release.
   rule). Gates there: pytest 1343/1343, coverage 100 %, mypy --strict, ruff,
   tsc, eslint, prettier, vitest 165/165, `next build`, Playwright 78/78,
   mkdocs --strict. The container job runs on GitHub only.
-- **Branch `ci/publish-safeguards`, not merged:** T-0113 with T-0082, to go in
+- **`ci/publish-safeguards` (pull request, 2026-12-25):** T-0113 with T-0082, to go in
   before 0.6.0 (pull request #63). `publish` asks for green CI on the tag, only
   the upload job may publish, release-please stamps both lockfiles. Gates: pytest
   1387/1387, coverage 100 %, the rest as above; Playwright not run (web
@@ -53,7 +53,6 @@ byte-verified release.
 ## With the maintainer
 
 - Confirm or edit the proposed success criterion above (Outcome is yours).
-- **T-0113:** required checks on `main` (setting; command in `docs/deployment.md`).
 
 ## Next actions
 
