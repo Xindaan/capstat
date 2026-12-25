@@ -46,6 +46,24 @@ sources:
       example. Summary ranges Rbar = 0.342, X_diff = 0.445, Rp = 3.511 give
       EV = 0.202, AV = 0.230, PV = 1.104, GRR = 0.306, TV = 1.146, %GRR = 26.68.
 
+  nist_study_design:
+    title: >
+      NIST/SEMATECH e-Handbook of Statistical Methods, section 2.4.2 (Gauge R&R
+      studies, design considerations).
+    url: https://www.itl.nist.gov/div898/handbook/mpc/section4/mpc42.htm
+    retrieved: 2026-12-25
+    note: >
+      A study meant to represent a larger pool of operators takes a random
+      sample of L > 2 of them -- the operator half of the small-study caveat.
+  typical_study_size:
+    title: "Minitab Assistant white paper: Gage R&R Study (Crossed)"
+    url: https://support.minitab.com/en-us/minitab/20/media/pdfs/translate/Assistant_Gage_R_and_R.pdf
+    retrieved: 2026-12-25
+    note: >
+      Names 10 parts and 3 operators as the typical requirement and says of
+      smaller studies that their estimates indicate general tendencies rather
+      than precise results. The small-study caveat fires below either number.
+
 cases:
   - id: spc-anova-gage-rr-pooled
     method: gage_rr

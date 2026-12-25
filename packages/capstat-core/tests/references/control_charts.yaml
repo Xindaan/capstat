@@ -51,6 +51,17 @@ sources:
     title: NIST/SEMATECH e-Handbook of Statistical Methods, section 6.3.2
     quote: "UCL = sbar + 3*(sbar/c4)*sqrt(1 - c4^2)"
     note: Confirms the B3/B4 definitions used here.
+  nist_autocorrelation_band:
+    title: >
+      NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.3.1
+      (Autocorrelation Plot) and section 1.3.5.12 (Autocorrelation).
+    url: https://www.itl.nist.gov/div898/handbook/eda/section3/autocopl.htm
+    retrieved: 2026-12-25
+    note: >
+      The band +/- z(1 - alpha/2) / sqrt(N) that NIST recommends for testing
+      randomness, used at alpha = 0.05 on the lag-1 coefficient, the one section
+      1.3.5.12 calls of interest for it. It decides when a chart of individual
+      readings warns that they are not independent.
 
 cases:
   - id: control-chart-constants-table
@@ -95,3 +106,18 @@ cases:
       formula were mis-wired, this identity would break.
     tolerance:
       rel: 1.0e-12
+
+  - id: autocorrelation-band-on-certified-data
+    method: i_mr_chart
+    description: >
+      NIST certifies the lag-1 autocorrelation of its StRD datasets. Against
+      1.96 / sqrt(N): PiDigits -0.004 (band 0.028) and Lottery -0.121 (0.133)
+      lie inside, Lew -0.307 (0.139), Mavro 0.938 (0.277) and Michelso 0.535
+      (0.196) outside. Lottery is the discriminating one: a 90 % band (0.111)
+      would flag it.
+    expected:
+      PiDigits: inside
+      Lottery: inside
+      Lew: outside
+      Mavro: outside
+      Michelso: outside

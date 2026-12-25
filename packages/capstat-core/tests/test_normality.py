@@ -272,6 +272,17 @@ def test_assessment_warns_when_a_large_sample_makes_trivia_significant() -> None
     assert any("statistically significant" in w for w in report.warnings)
 
 
+@pytest.mark.filterwarnings("ignore:scipy.stats.shapiro:UserWarning")
+def test_the_shapiro_wilk_p_value_is_flagged_beyond_its_range() -> None:
+    """T-0112 / CAP-8: AS R94 ends at n = 5000; scipy said so only on stderr."""
+
+    def codes(n: int) -> set[str]:
+        return {w.code for w in assess_normality(_normal_sample(n)).warnings}
+
+    assert "normality.shapiro-wilk-extrapolated" not in codes(5000)
+    assert "normality.shapiro-wilk-extrapolated" in codes(5001)
+
+
 def test_assessment_surfaces_disagreement_between_the_tests() -> None:
     """A borderline sample: the verdict must not paper over a split decision.
 

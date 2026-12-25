@@ -40,6 +40,7 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
+from capstat_core._independence import autocorrelation_caveat
 from capstat_core._validation import as_sample, check_scalar, is_zero_deviation
 from capstat_core.caveats import Caveat
 from capstat_core.constants import d2
@@ -102,6 +103,26 @@ def _resolve(
                 "sigma from a known in-control period is better still.",
             )
         )
+    # Both charts add readings up, so dependence between them accumulates too.
+    # Raised with or without a supplied sigma: a known sigma does not make the
+    # readings under test independent.
+    dependent = autocorrelation_caveat(
+        values,
+        "time-weighted.autocorrelated",
+        if_positive=(
+            "This chart accumulates successive readings and its limits assume they "
+            "are independent, so a process that never left its target signals far "
+            "more often than the design promises. A signal here is not yet proof "
+            "of a shift."
+        ),
+        if_negative=(
+            "This chart accumulates successive readings and its limits assume they "
+            "are independent; readings that cancel each other out make it slower "
+            "to signal a real shift than the design promises."
+        ),
+    )
+    if dependent is not None:
+        warnings.append(dependent)
     # Through check_scalar, not ``sigma <= 0``: that is False for NaN, and a NaN
     # target or sigma makes every limit NaN, which no point can cross.
     return (

@@ -12,6 +12,7 @@ hold for any input.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -331,7 +332,8 @@ def test_identical_replicates_give_one_answer_whatever_the_numbers(
     assert report.ndc_adequate is None
     # The interaction F-test divides by MS_error = 0: there is no p-value.
     assert report.interaction_pvalue is None
-    assert [w.code for w in report.warnings] == ["gage-rr.zero-repeatability"]
+    codes = [w.code for w in report.warnings if w.code != "gage-rr.small-study"]
+    assert codes == ["gage-rr.zero-repeatability"]
     # The average-and-range method agrees on the same data.
     assert gage_rr_range(_identical_replicates(parts, trials)).verdict is None
 
@@ -604,3 +606,25 @@ def test_the_warnings_read_the_reports_own_numbers() -> None:
         assert any(
             f"only {report.ndc} distinct categories" in w for w in report.warnings
         )
+
+
+@pytest.mark.parametrize("method", [gage_rr, gage_rr_range])
+@pytest.mark.parametrize(
+    ("parts", "operators", "small"),
+    [(10, 3, False), (9, 3, True), (10, 2, True), (12, 4, False)],
+)
+def test_a_study_below_the_usual_design_says_so(
+    method: Callable[..., GageRRReport], parts: int, operators: int, small: bool
+) -> None:
+    """T-0112 / MSA-7: 10 parts and 3 operators is the usual design; a smaller
+    study printed its verdict with the same confidence as a full one."""
+    rng = np.random.default_rng(21)
+    data = rng.normal(0.0, 5.0, (parts, 1, 1)) + rng.normal(
+        0.0, 0.2, (parts, operators, 3)
+    )
+    raised = [w for w in method(data).warnings if w.code == "gage-rr.small-study"]
+    assert len(raised) == int(small)
+    if small:
+        assert f"{parts} parts and {operators} operators" in raised[0]
+        assert f"on {parts - 1} and" in raised[0]
+        assert f"on {operators - 1} degree(s)" in raised[0]

@@ -66,6 +66,14 @@ AD_MIN_SAMPLE_SIZE = 8
 #: not "normal". Reported as a warning rather than enforced.
 LOW_POWER_SAMPLE_SIZE = 20
 
+#: The largest sample the Shapiro-Wilk p-value was derived for. AS R94 (Royston
+#: 1995) covers 3 <= n <= 5000: R's ``shapiro.test`` refuses more, and scipy and
+#: NAG return a p-value they no longer vouch for. ``W`` itself stays defined.
+#: Beyond it the p-value is too large: at a nominal 5 % the test rejects about
+#: 3 % of normal samples at n = 20,000 and under 1 % at n = 100,000
+#: (``scripts/simulate_caveats.py``).
+SHAPIRO_WILK_MAX_SAMPLE_SIZE = 5000
+
 #: |lag-1 autocorrelation| above which the independence assumption underlying
 #: both tests is considered violated, making their p-values untrustworthy.
 MATERIAL_AUTOCORRELATION = 0.2
@@ -264,7 +272,8 @@ class NormalityAssessment:
 
     ``warnings`` holds every reason the verdict might be misleading -- material
     autocorrelation, a sample too small to have power, a sample so large that
-    trivial deviations become significant. An empty tuple means the verdict can
+    trivial deviations become significant or that the Shapiro-Wilk p-value is
+    extrapolated. An empty tuple means the verdict can
     be taken at face value.
     """
 
@@ -332,6 +341,20 @@ def assess_normality(x: npt.ArrayLike, *, alpha: float = 0.05) -> NormalityAsses
             )
         )
 
+    if n > SHAPIRO_WILK_MAX_SAMPLE_SIZE:
+        # scipy says this as a Python warning, which ends in a server log and
+        # never reaches whoever reads the report (T-0112, CAP-8).
+        warnings.append(
+            Caveat(
+                "normality.shapiro-wilk-extrapolated",
+                f"n={n} is beyond the {SHAPIRO_WILK_MAX_SAMPLE_SIZE} readings the "
+                f"Shapiro-Wilk p-value was derived for (Royston 1995). That "
+                f"p-value is an extrapolation and comes out too large, so the test "
+                f"misses departures it should see. Rely on the Anderson-Darling "
+                f"p-value, and on the size of the departure on a probability plot.",
+            )
+        )
+
     if n > 1000 and not normal:
         warnings.append(
             Caveat(
@@ -383,8 +406,8 @@ RESOLUTION_DRAWS = 999
 
 #: The largest sample the calibration is run on. Its cost is draws x n (40 MB
 #: and about 0.7 s at n = 5000, measured 2026-10-21), and a request may carry
-#: millions of readings. 5000 is also where scipy stops vouching for its
-#: Shapiro-Wilk p-value, and beyond it the large-sample caveat of
+#: millions of readings. 5000 is also :data:`SHAPIRO_WILK_MAX_SAMPLE_SIZE`,
+#: where the Shapiro-Wilk p-value ends, and beyond it the large-sample caveat of
 #: :func:`assess_normality` already says that a rejection may not matter.
 RESOLUTION_MAX_SAMPLE_SIZE = 5000
 

@@ -57,6 +57,10 @@ sources:
       StatsRef (statsref.com/HTML/shapiro-wilk.html), worked example on Shapiro
       & Wilk's original data, evaluated with R's shapiro.test().
     retrieved: 2026-07-14
+    validity: >
+      3 <= n <= 5000. R's shapiro.test refuses larger samples, and NAG's G01DDF
+      returns a p-value whose "accuracy may not be acceptable" (both read
+      2026-12-25). assess_normality says so beyond 5000.
   grouped_normal_fit:
     title: >
       NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.5.15,

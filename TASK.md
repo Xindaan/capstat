@@ -80,13 +80,6 @@
   unpinned). Medium: TQ-18 (59 of 65 warning codes, the T-0074 contract, can
   be renamed), TQ-4, TQ-5, TQ-7, TQ-8, TQ-10, TQ-15, TQ-19, TQ-22, TQ-23, TQ-27.
 
-- T-0112 **Caveats the data would justify but nobody raises.** CHART-5: no
-  autocorrelation check on I-MR / EWMA / CUSUM, though
-  `descriptive.lag1_autocorrelation` exists. CAP-5 (narrowed): the
-  short-series caveat fires below 20 while its own text cites AIAG's 25.
-  CAP-8: Shapiro-Wilk beyond n = 5000 without a caveat. MSA-7: no small-study
-  caution on Gage R&R.
-
 - T-0113 **Release and CI hardening.** ARCH-4: Dependabot covers `uv` and
   Actions, not npm or Docker. ARCH-8: see T-0099. ARCH-14: the published wheel
   and sdist carry no LICENSE file (the copyright line is in METADATA, the
@@ -554,6 +547,31 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0112 (2026-12-25) **Caveats the data would justify but nobody raised.** All four
+  confirmed in the code first. Every threshold has a source; the figures quoted
+  beside them come from `scripts/simulate_caveats.py` (seed 20261225).
+  * CHART-5: `control-chart.autocorrelated` (I-MR, hence stability) and
+    `time-weighted.autocorrelated` (EWMA, CUSUM) when the lag-1 autocorrelation
+    leaves NIST's 95 % band `1.96 / sqrt(n)` (e-Handbook 1.3.3.1). The sentence
+    says where Phase I limits really sit, `3 * sqrt(1 - r1)`; measured on
+    simulated series, 0.72 % false alarms at rho = 0.2 against 0.73 % from the
+    definition. X-bar charts are not checked: subgroup means are a different
+    question and the finding did not cover them.
+  * CAP-5: `capability.short-series` fires below 25, the number its own text
+    cites. The control charts stay at 20, the lower end of the 20-25 they cite.
+  * CAP-8: `normality.shapiro-wilk-extrapolated` beyond n = 5000. Measured, not
+    assumed: the p-value there is too *large* -- at a nominal 5 % the test
+    rejects 2.3 % of normal samples at n = 20,000 and 0.3 % at n = 100,000.
+  * MSA-7: `gage-rr.small-study` below 10 parts or 3 operators (NIST 2.4.2:
+    more than two operators; Minitab's white paper: 10 and 3 as the typical
+    requirement; AIAG's own text not checked, no copy at hand).
+  * 34 new tests, 17 of 17 negative probes caught.
+
+- T-0128 (2026-12-25) **semver 6.3.1 / 7.8.5 -> 6.3.2 / 7.8.6 in the web lockfile
+  (Dependabot alert 113, GHSA-rfgr-cjwv-66j6, medium).** Only the four semver
+  entries change. Made with npm 11.6.2 in a scratch copy; npm 10.9.9 leaves the
+  result unchanged, `npm ci` reports 0 vulnerabilities.
 
 - T-0127 (2026-12-25) **Vite 8.3.5 -> 8.3.7 in the web lockfile (Dependabot alert
   111, GHSA-p4f5-76q4-ffq7 / CVE-2026-140097, CRITICAL).** Dev-only: Vite comes in

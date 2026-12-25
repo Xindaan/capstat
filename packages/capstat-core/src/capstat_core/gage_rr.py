@@ -62,6 +62,10 @@ AIAG. *Measurement Systems Analysis (MSA)*, 4th ed., 2010, ch. III sec. B
     (ANOVA method), and the average-and-range worked example.
 Montgomery, D. C. *Introduction to Statistical Quality Control*, ch. 8
     (gauge capability, the two-way random-effects model).
+NIST/SEMATECH e-Handbook of Statistical Methods, section 2.4.2 (design of a
+    gauge study: more than two operators).
+Minitab. *Assistant white paper: Gage R&R Study (Crossed)* (the 10 x 3 typical
+    requirement, and how imprecise the estimates remain even there).
 """
 
 from __future__ import annotations
@@ -107,6 +111,14 @@ GRR_MARGINAL_AT_OR_BELOW = 30.0
 
 #: Fewer distinct categories than this and the gage cannot separate the parts.
 NDC_MINIMUM = 5
+
+#: Fewer parts or operators than this and the report calls the study small. The
+#: usual design is 10 parts and 3 operators: NIST/SEMATECH e-Handbook 2.4.2 asks
+#: for more than two operators, and Minitab's white paper on the crossed study
+#: calls 10 parts and 3 operators the typical requirement, below which the
+#: estimates indicate "general tendencies, rather than precise results".
+SMALL_STUDY_PARTS_BELOW = 10
+SMALL_STUDY_OPERATORS_BELOW = 3
 
 #: AIAG MSA-4 defines ndc = 1.41 * (PV / GRR); 1.41 is its rounding of sqrt(2),
 #: which is the signal-to-noise factor behind the number of distinct categories.
@@ -620,6 +632,22 @@ def _with_verdict_warnings(report: GageRRReport) -> GageRRReport:
                     if verdict != tolerance_verdict
                     else ""
                 ),
+            )
+        )
+    if (
+        report.n_parts < SMALL_STUDY_PARTS_BELOW
+        or report.n_operators < SMALL_STUDY_OPERATORS_BELOW
+    ):
+        out.append(
+            Caveat(
+                "gage-rr.small-study",
+                f"a small study: {report.n_parts} parts and {report.n_operators} "
+                f"operators, where {SMALL_STUDY_PARTS_BELOW} and "
+                f"{SMALL_STUDY_OPERATORS_BELOW} are usual. The part variation rests "
+                f"on {report.n_parts - 1} and the operator variation on "
+                f"{report.n_operators - 1} degree(s) of freedom, so %Study "
+                "Variation, ndc and the verdict drawn from them could come out "
+                "quite differently in a repeat of this study",
             )
         )
     if report.ndc_adequate is False:

@@ -79,6 +79,12 @@ __all__ = [
 #: customer actually receives.
 STABILITY_RATIO = 1.25
 
+#: Below this many subgroups (or individual readings) the report says the study
+#: is short. It is the number the caveat itself cites: AIAG asks for at least 25
+#: subgroups. It was 20 until T-0112, so 20 to 24 subgroups passed in silence
+#: under a recommendation they did not meet.
+SHORT_SERIES_BELOW = 25
+
 WithinMethod = Literal["pooled", "rbar_d2", "sbar_c4", "moving_range"]
 
 
@@ -444,20 +450,19 @@ def _warnings(
             )
         )
 
-    if subgroups < 20:
+    if subgroups < SHORT_SERIES_BELOW:
         # Individuals were excluded from this warning, which is backwards: with
-        # no subgroup structure the estimates are the *least* well determined,
-        # and i_mr_chart warns about exactly the same shortage on the same data
-        # (T-0070). Two reports on one series should not disagree about whether
-        # it is long enough.
+        # no subgroup structure the estimates are the *least* well determined
+        # (T-0070). The control charts go quiet at 20 already: they quote
+        # Montgomery's 20-25 for trial limits, which is a different question.
         measured = f"{subgroups} subgroups" if n > 1 else f"{subgroups} measurements"
         messages.append(
             Caveat(
                 "capability.short-series",
                 f"only {measured}: the sigma estimates, and hence every index, "
-                f"carry wide confidence intervals. AIAG recommends at least 25 "
-                f"subgroups for a capability study, and an individuals study wants "
-                f"as many points.",
+                f"carry wide confidence intervals. AIAG recommends at least "
+                f"{SHORT_SERIES_BELOW} subgroups for a capability study, and an "
+                f"individuals study wants as many points.",
             )
         )
 

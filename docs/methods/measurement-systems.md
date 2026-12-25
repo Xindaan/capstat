@@ -90,6 +90,30 @@ non-overlapping groups the gage can actually tell apart. AIAG wants at least 5.
 **Sources.** AIAG MSA 4th ed.; Duncan, *Quality Control and Industrial
 Statistics*, Table D3. See [Sources](../validation-sources.md#gage-rr).
 
+### Small studies
+
+Below 10 parts or 3 operators the report carries `gage-rr.small-study`. The part
+variation rests on `parts - 1` degrees of freedom and the operator variation on
+`operators - 1`, so both are rough even in the usual design and rougher below
+it. Simulated for a gage whose true %Study Variation is 20 % (marginal), half of
+it repeatability and half operators:
+
+| Study | 90 % of studies report | Wrong acceptance band |
+|---|---:|---:|
+| 10 parts × 3 operators × 3 trials | 12–34 % | 12 % |
+| 10 × 3 × 2 | 12–35 % | 12 % |
+| 10 × 2 × 2 | 11–37 % | 14 % |
+| 5 × 3 × 2 | 11–46 % | 25 % |
+| 5 × 2 × 2 | 10–47 % | 27 % |
+
+4,000 simulated studies per row (`scripts/simulate_caveats.py`). The absence of
+the caveat is not a promise of precision: even a full study lands in the wrong
+band about one time in eight.
+
+**Sources.** NIST/SEMATECH §2.4.2 (more than two operators); Minitab, *Gage R&R
+Study (Crossed)* white paper (10 parts and 3 operators as the typical
+requirement).
+
 ## Bias
 
 Measure a part whose true value is known, several times, and ask whether the

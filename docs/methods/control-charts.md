@@ -92,7 +92,32 @@ those shifts far sooner.
 Both NIST worked examples are reproduced exactly, including *which* group first
 signals — a decision, not a value, so it is asserted with no tolerance at all.
 
-**Sources.** NIST/SEMATECH §6.3.2.3 (CUSUM) and §6.3.2.4 (EWMA). See
+### Readings that are not independent
+
+I-MR, EWMA and CUSUM charts assume that one reading says nothing about the next.
+capstat measures the lag-1 autocorrelation `r1` of the series and warns
+(`control-chart.autocorrelated`, `time-weighted.autocorrelated`) when it lies
+outside `±1.96 / sqrt(n)`, the 95 % band NIST recommends for testing randomness.
+A drift or a sustained shift raises `r1`; so does a process that changes slowly
+compared with how often it is sampled. The caveat cannot tell the two apart.
+
+What it costs, for a stable normal process with autocorrelation ρ: the
+moving-range sigma settles at `sigma * sqrt(1 - ρ)`, so the individuals chart's
+limits really sit at `3 * sqrt(1 - ρ)` standard deviations. EWMA and CUSUM
+accumulate the dependence instead (default settings, target and sigma known):
+
+| ρ | Individuals limits at | False alarms per point | EWMA, readings to a false alarm | CUSUM, same |
+|----:|------:|-------:|----:|----:|
+| 0   | 3.0 σ | 0.27 % | 560 | 470 |
+| 0.2 | 2.7 σ | 0.73 % | 180 | 140 |
+| 0.5 | 2.1 σ | 3.4 %  | 60  | 50  |
+
+The first two columns follow from the definition; the run lengths are simulated
+(`scripts/simulate_caveats.py`, 1,500 series each) and rounded. The check itself has
+limits: at 25 readings it notices ρ = 0.5 in about half of all studies, and on
+independent readings it fires in up to 5 %.
+
+**Sources.** NIST/SEMATECH §1.3.3.1 and §1.3.5.12 (autocorrelation), §6.3.2.3 (CUSUM) and §6.3.2.4 (EWMA). See
 [Sources](../validation-sources.md#ewma-and-cusum).
 
 ## Run rules

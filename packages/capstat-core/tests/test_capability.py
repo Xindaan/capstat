@@ -551,7 +551,7 @@ def test_pooled_sigma_names_the_quantity_that_hit_the_ceiling() -> None:
 
 
 def test_individuals_are_warned_about_a_short_series_too() -> None:
-    """Two reports on one series must not disagree about whether it is long enough.
+    """Individuals are not exempt from the shortage warning.
 
     The shortage warning was gated on `n > 1`, so it never fired for
     individuals -- exactly the case with no subgroup structure, where the
@@ -571,6 +571,19 @@ def test_individuals_are_warned_about_a_short_series_too() -> None:
     # And a long enough series is not nagged.
     long = capability(rng.normal(10.0, 1.0, size=40), lsl=7.0, usl=13.0)
     assert not any("carry wide confidence intervals" in w for w in long.warnings)
+
+
+@pytest.mark.parametrize("size", [1, 4], ids=["individuals", "subgroups"])
+def test_the_short_series_caveat_ends_at_the_number_it_cites(size: int) -> None:
+    """T-0112 / CAP-5: it quoted AIAG's 25 and went quiet at 20."""
+    rng = np.random.default_rng(8)
+
+    def codes(k: int) -> set[str]:
+        data = rng.normal(10.0, 1.0, size=(k, size))
+        return {w.code for w in capability(data, lsl=7.0, usl=13.0).warnings}
+
+    assert "capability.short-series" in codes(24)
+    assert "capability.short-series" not in codes(25)
 
 
 def test_a_sample_too_small_to_test_for_normality_says_so() -> None:

@@ -73,6 +73,8 @@ Reference file: `tests/references/control_charts.yaml`
   <https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc321.htm> NIST tabulates A2, D3, D4 for n = 2..10. It does NOT tabulate d2 or d3, so checking our computed d2 against it (via A2 = 3/(d2*sqrt(n))) uses a table that never states the quantity being checked.
 - **NIST/SEMATECH e-Handbook of Statistical Methods, section 6.3.2**
   Stated check value: "UCL = sbar + 3*(sbar/c4)*sqrt(1 - c4^2)" Confirms the B3/B4 definitions used here.
+- **NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.3.1 (Autocorrelation Plot) and section 1.3.5.12 (Autocorrelation).**
+  <https://www.itl.nist.gov/div898/handbook/eda/section3/autocopl.htm> Retrieved 2026-12-25. The band +/- z(1 - alpha/2) / sqrt(N) that NIST recommends for testing randomness, used at alpha = 0.05 on the lag-1 coefficient, the one section 1.3.5.12 calls of interest for it. It decides when a chart of individual readings warns that they are not independent.
 
 ## EWMA and CUSUM
 
@@ -105,6 +107,10 @@ Reference file: `tests/references/gage_rr.yaml`
   capstat computes d2*(n, g) = sqrt(d2(n)^2 + d3(n)^2 / g) from its own d2/d3 rather than copying the table. The AIAG K2 and K3 constants are 1 / d2*(., 1): K2(2 operators) = 1/1.4142 = 0.7071, K3(10 parts) = 1/3.179 = 0.3146.
 - **SPC for Excel: Three Methods to Analyze Gage R&R Studies**
   <https://www.spcforexcel.com/knowledge/measurement-systems-analysis-gage-rr/three-methods-analyze-gage-rr-studies/> Retrieved 2026-07-15. The canonical AIAG 10-part x 3-operator x 3-trial average-and-range example. Summary ranges Rbar = 0.342, X_diff = 0.445, Rp = 3.511 give EV = 0.202, AV = 0.230, PV = 1.104, GRR = 0.306, TV = 1.146, %GRR = 26.68.
+- **NIST/SEMATECH e-Handbook of Statistical Methods, section 2.4.2 (Gauge R&R studies, design considerations).**
+  <https://www.itl.nist.gov/div898/handbook/mpc/section4/mpc42.htm> Retrieved 2026-12-25. A study meant to represent a larger pool of operators takes a random sample of L > 2 of them -- the operator half of the small-study caveat.
+- **Minitab Assistant white paper: Gage R&R Study (Crossed)**
+  <https://support.minitab.com/en-us/minitab/20/media/pdfs/translate/Assistant_Gage_R_and_R.pdf> Retrieved 2026-12-25. Names 10 parts and 3 operators as the typical requirement and says of smaller studies that their estimates indicate general tendencies rather than precise results. The small-study caveat fires below either number.
 
 ## Bias
 

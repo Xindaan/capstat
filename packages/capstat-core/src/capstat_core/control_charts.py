@@ -57,6 +57,7 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
+from capstat_core._independence import autocorrelation_caveat
 from capstat_core._validation import as_sample, check_scalar, is_zero_deviation
 from capstat_core.caveats import Caveat
 from capstat_core.constants import A2, A3, B3, B4, D3, D4, MAX_SUBGROUP_SIZE, c4, d2
@@ -450,6 +451,10 @@ def i_mr_chart(
     are in time order. Handed a shuffled sample, this function will return
     limits that look perfectly reasonable and mean nothing at all. capstat
     cannot detect that, so it says so, every time.
+
+    It also assumes the observations are independent, and that *can* be checked:
+    a lag-1 autocorrelation outside NIST's 95 % band ``+/- 1.96 / sqrt(n)``
+    raises ``control-chart.autocorrelated``.
     """
     values = as_sample(data, minimum=2)
     n = values.size
@@ -478,20 +483,48 @@ def i_mr_chart(
         ControlLimits(center=mrbar, lower=D3(2) * mrbar, upper=D4(2) * mrbar),
     )
 
+    extra = [
+        Caveat(
+            "control-chart.time-order-assumed",
+            "individuals chart: the limits rest on the moving range, which assumes "
+            "the data are in time order. If they are not, these limits are "
+            "meaningless -- and nothing about them will look wrong.",
+        )
+    ]
+    # In Phase II the limits do not come from these moving ranges, so what is
+    # left of the damage is the moving-range chart and the run rules.
+    dependent = autocorrelation_caveat(
+        values,
+        "control-chart.autocorrelated",
+        if_positive=(
+            "The moving range then underestimates sigma: these limits sit at about "
+            "{limits} standard deviations of the readings instead of 3, so expect "
+            "false alarms. Find the cause, or chart less frequent readings, before "
+            "acting on single points."
+            if phase == "I"
+            else "The moving-range chart and the run rules assume independent "
+            "readings, so signals come in clusters and one cause can look like "
+            "many."
+        ),
+        if_negative=(
+            "The moving range then overestimates sigma: these limits sit at about "
+            "{limits} standard deviations of the readings instead of 3, so a real "
+            "shift can pass unseen."
+            if phase == "I"
+            else "The moving-range chart assumes independent readings and signals "
+            "too often here, without the spread having grown."
+        ),
+    )
+    if dependent is not None:
+        extra.append(dependent)
+
     warnings = _pair_warnings(
         phase=phase,
         location=location,
         dispersion=dispersion,
         subgroups=n,
         lower_limit_is_floored=D3(2) == 0.0,
-        extra=(
-            Caveat(
-                "control-chart.time-order-assumed",
-                "individuals chart: the limits rest on the moving range, which assumes "
-                "the data are in time order. If they are not, these limits are "
-                "meaningless -- and nothing about them will look wrong.",
-            ),
-        ),
+        extra=tuple(extra),
     )
 
     return ChartPair(
