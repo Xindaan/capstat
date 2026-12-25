@@ -85,14 +85,6 @@
     its `toml` and `json` updaters (tried offline in the review, ARCH-1); (4) require the `test`, `docs`, `images` and
     `web` checks on `main`.
 
-- T-0114 **For the maintainer: a hard rule that forbids what was built
-  (ARCH-15).** `AGENTS.md` and `CONTRIBUTING.md` say "Do not build anything
-  PLAN.md marks out of scope for v0.1"; that list names acceptance sampling,
-  which has been built, released and documented since. The rule is the
-  maintainer's, so it is not edited here. Proposal: "Do not build anything
-  PLAN.md marks out of scope", and in PLAN.md retitle the list "Out of scope"
-  and drop acceptance sampling from it. The rest of T-0114 is done (see Done).
-
 - T-0115 **For the maintainer, report only: the steering files are mostly
   history.** (ARCH-9.) TASK.md 2462 lines, STATE.md 774 lines against the
   shared convention (STATE: goal, 2-6 status bullets, 1-3 next actions). Open
@@ -538,6 +530,11 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0114 / ARCH-15 (2026-12-25) **The out-of-scope rule no longer forbids what was
+  built.** Decided by the maintainer: `AGENTS.md` and `CONTRIBUTING.md` say "Do
+  not build anything PLAN.md marks out of scope", without "for v0.1", and the
+  list in `PLAN.md` no longer names acceptance sampling.
 
 - T-0113 / ARCH-8 (2026-12-25) **CI starts the containers it builds.** The
   `images` job loads both images, runs `docker compose up --no-build --wait`,
