@@ -25,8 +25,11 @@ byte-verified release.
   T-0123, T-0124. Gates: pytest
   1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
   vitest 165/165, Playwright 78/78.
-- **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3) and
-  T-0111..T-0115.
+- **Branch `fix/t0111-t0114`, not merged, not pushed:** T-0111..T-0114 and
+  T-0128 (semver). Still to run there: the rest of the negative probes for
+  T-0111 and the full set of gates.
+- **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3), T-0115
+  and the maintainer's parts of T-0113 and T-0114.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
   case exists (decided 2026-11-04).
 - Steering-file commits are `chore` (T-0094); an open release PR is normal.
@@ -43,6 +46,10 @@ byte-verified release.
 ## With the maintainer
 
 - Confirm or edit the proposed success criterion above (Outcome is yours).
+- **T-0113:** CI check before `publish`, split of the publish job, required
+  checks on `main`, a job that starts the containers.
+- **T-0114:** the out-of-scope rule in `AGENTS.md` names acceptance sampling.
+- **T-0129:** should rules 5 and 6 signal before their first full window?
 
 ## Next actions
 
@@ -56,6 +63,7 @@ none
 
 ## Last done
 
+- 2026-12-25: **T-0111..T-0114, T-0128** on the branch above.
 - 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
 - 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
   check added.
@@ -63,8 +71,6 @@ none
   with a negative probe.
 - 2026-12-14: **T-0122, T-0107, T-0108 (MSA-1/4/6), T-0109, T-0101** fixed,
   each with a negative probe; merged to local `main`.
-- 2026-12-04: **T-0121** whole-number sampling parameters (#58) and **T-0110**
-  ingest robustness (#59) merged.
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)
