@@ -89,8 +89,10 @@ those shifts far sooner.
 - **`cusum_chart`** — accumulates deviations from target, signalling when the
   running sum crosses a decision interval `h`.
 
-Both NIST worked examples are reproduced exactly, including *which* group first
-signals — a decision, not a value, so it is asserted with no tolerance at all.
+Both NIST worked examples are reproduced to the precision of NIST's printed
+figures: the EWMA values to 0.005, the CUSUM values, where the rounding of every
+earlier input adds up, to 0.03. *Which* group first signals is a decision, not
+a value, so it is asserted with no tolerance at all.
 
 ### Readings that are not independent
 
@@ -134,14 +136,25 @@ that completed the pattern *and* the whole window, so a plot can highlight the
 run rather than just its last point.
 
 !!! warning "More rules are not free"
-    On a perfectly stable process the 3σ test alone signals about once in 370
-    points. All four Western Electric rules: once in 61. All eight Nelson rules:
-    **once in 44** — roughly eight times jumpier. Nelson himself advised against
-    running all eight at once. Pass a subset and pick the rules that match the
-    failure you are hunting.
+    What they cost, on a perfectly stable process with known limits:
 
-    These rates are simulated in capstat's own test suite, not quoted from a
-    textbook.
+    | Rules | Points to the first false alarm, on average | Share of points flagged |
+    |---|---:|---:|
+    | 3σ limits alone | 370 | 1 in 370 |
+    | Nelson 1-4 (the default) | 115 | 1 in 73 |
+    | Western Electric 1-4 | 90 | 1 in 59 |
+    | Nelson 1-8 | 74 | 1 in 44 |
+
+    The first column is the average run length (ARL) that textbooks compare
+    charts by. The second rises faster, because a run that goes on is flagged
+    again at every further point. Nelson himself advised against running all
+    eight at once. Pass a subset and pick the rules that match the failure you
+    are hunting.
+
+    The first row is exact (1 / 0.0027). The others are simulated, not quoted
+    from a textbook: 4,000 series and 400,000 points per row
+    (`scripts/simulate_caveats.py`), with a standard error of about 1.5 % on the
+    run lengths.
 
 ### The default: Nelson 1-4
 

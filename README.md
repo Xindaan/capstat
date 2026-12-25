@@ -12,7 +12,7 @@ quality-engineering software. Its differentiator is verifiable correctness:
 every statistical result is validated against published reference values
 (NIST StRD, Montgomery, AIAG manuals, ISO 22514).
 
-> **Status:** v0.2.1. All three pieces are built and tested — the statistics
+> **Status:** all three pieces are built and tested — the statistics
 > library, the HTTP API, and the web app (capability, control charts, Gage R&R,
 > bias/linearity/stability, acceptance sampling). The core library is on PyPI as
 > [`capstat-core`](https://pypi.org/project/capstat-core/); the API and web app
@@ -290,8 +290,11 @@ not just its last point.
 
 A `k`-of-`m` rule (Nelson 5 and 6, Western Electric 2 and 3) fires on the point
 that **completes** the pattern, including when that point falls at the very start
-of a series — a process already out of control when the chart begins signals on
-its second or fourth point rather than not at all.
+of a series — a process already out of control when the chart begins is flagged at
+its second or fourth point. It takes a full window of `m` points to look, though:
+a series shorter than that fires nothing, and on a chart you extend reading by
+reading, a flag on the second or fourth point appears only once the third or
+fifth has been plotted.
 
 **The two standards disagree, and that is useful.** Western Electric rule 4 fires
 on **eight** consecutive points on one side; Nelson's rule 2 needs **nine**. A run
@@ -299,12 +302,14 @@ of exactly eight fires one and not the other — which is exactly the sequence t
 would expose an off-by-one in either implementation, and capstat tests it.
 
 > **Switching on more rules is not free.** On a perfectly stable process the 3σ
-> test alone signals about once in 370 points. All four Western Electric rules:
-> once in 61. All eight Nelson rules: **once in 44** — roughly *eight times*
-> jumpier. Nelson himself advised against running all eight at once. Pass a
-> subset (`nelson_rules(chart, [1, 2, 3])`) and pick the rules that match the
-> failure you're actually hunting. (These rates are simulated in the test suite,
-> not quoted from a textbook.)
+> test alone raises its first false alarm after 370 points on average. With
+> Nelson 1–4, capstat's default, it comes after about 115; with all four Western
+> Electric rules after about 90; with all eight Nelson rules after about **74** —
+> *five times* sooner. Nelson himself advised against running all eight at once.
+> Pass a subset (`nelson_rules(chart, [1, 2, 3])`) and pick the rules that match
+> the failure you're actually hunting. (Simulated with
+> [`scripts/simulate_caveats.py`](scripts/simulate_caveats.py), not quoted from
+> a textbook.)
 
 **On accuracy.** The variance and every other centered moment use a two-pass
 algorithm. This is not pedantry: on the NIST `NumAcc4` dataset the textbook
@@ -456,7 +461,8 @@ Warnings:
 Those are the figures on this page and in the screenshots — the CLI reads files
 through the same parser as `/ingest` and calls the same core, so a decimal comma
 or a Box-Cox decision cannot come out differently here. `--json` gives the same
-report for a script. `chart --fail-on-signal` exits 3 when the process signals
+report for a script. `capability --target` adds Cpm, which needs both limits and
+stays empty on the percentile path. `chart --fail-on-signal` exits 3 when the process signals
 (a point beyond a limit or a Nelson rule 1-4 run, as on the web page; `--rules`
 changes the set), which is opt-in: a control chart is a report, not a pass/fail test, unless you
 say otherwise. Bad input exits 2 with the core's own message.
@@ -560,7 +566,8 @@ uv run uvicorn capstat_api.main:app          # terminal 1: the API on :8000
 cd apps/web && npm install && npm run dev     # terminal 2: the app on :3000
 ```
 
-Then open <http://localhost:3000>. The client's API base URL defaults to
+The web app needs Node 20.9 or newer (CI and the Docker image use 22). Then open
+<http://localhost:3000>. The client's API base URL defaults to
 `http://127.0.0.1:8000`; override it at build time with `NEXT_PUBLIC_API_URL`.
 
 `examples/shaft-diameter.csv` is a synthetic dataset to drop into the upload
@@ -649,7 +656,8 @@ docker compose up --build     # web on :3000, API on :8000
 ```
 
 Both images run as a non-root user, and the API is stateless — no database, no
-secrets, no volume. Uploads are parsed in memory and never written to disk.
+secrets, no volume. An upload is never stored: up to 1 MB it stays in memory, a
+larger one passes through a temporary file that is deleted when the request ends.
 Deployment options (including why the API belongs on a container host rather
 than serverless) are in [docs/deployment.md](docs/deployment.md).
 
@@ -677,7 +685,7 @@ The client's API base URL is set at build time via `NEXT_PUBLIC_API_URL`
   need a system Python 3.11+. Run everything through `uv run`.
 - **An upload is rejected with 413** — `/ingest` caps a file at 10 MB. The body
   is read in chunks and refused at the first one that crosses the limit, so an
-  oversized upload is turned away before it is resident, not after.
+  oversized upload is turned away before it is held in memory, not after.
 - **How a CSV is read, and what is refused** — the separator (comma,
   semicolon, tab, pipe), the encoding and a decimal comma are detected and
   named in the warnings, never applied silently. A file with a single column

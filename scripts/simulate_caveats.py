@@ -1,4 +1,4 @@
-"""Reproduce the simulated figures behind three caveats (T-0112).
+"""Reproduce the simulated figures behind the caveats and the run-rule costs.
 
     uv run python scripts/simulate_caveats.py
 
@@ -9,21 +9,37 @@
   samples beyond the 5000 readings its p-value was derived for.
 * ``gage-rr.small-study``: how far %Study Variation scatters around its true
   value for several study sizes.
+* Run rules: how soon a stable process raises its first false alarm, and what
+  share of its points is flagged, for four sets of rules.
 
 Everything runs through the public functions, so the figures describe the
-library and not a second implementation. Seeded; takes about a minute.
+library and not a second implementation. Seeded; takes a few minutes.
 """
 
 from __future__ import annotations
 
 import math
 import warnings
+from collections.abc import Callable
 
 import numpy as np
 import numpy.typing as npt
-from capstat_core import cusum_chart, ewma_chart, gage_rr, i_mr_chart, shapiro_wilk
+from capstat_core import (
+    ControlChart,
+    ControlLimits,
+    RuleViolation,
+    cusum_chart,
+    ewma_chart,
+    gage_rr,
+    i_mr_chart,
+    nelson_rules,
+    shapiro_wilk,
+    western_electric_rules,
+)
 
 SEED = 20261225
+
+RuleSet = tuple[Callable[..., tuple[RuleViolation, ...]], list[int] | None]
 
 
 def ar1(
@@ -81,6 +97,41 @@ def run_lengths(
         )
 
 
+def run_rule_cost(rng: np.random.Generator, series: int = 4000) -> None:
+    """Average run length and flagged share of the rule sets, stable process."""
+    print("run rules on a stable process with known limits")
+    limits = ControlLimits(center=0.0, lower=-3.0, upper=3.0)
+
+    def signals(z: npt.NDArray[np.float64], rules: RuleSet) -> list[int]:
+        apply, selection = rules
+        chart = ControlChart("X", tuple(z.tolist()), limits, ())
+        return [v.point for v in apply(chart, selection)]
+
+    sets: dict[str, RuleSet] = {
+        "limits alone": (nelson_rules, [1]),
+        "Nelson 1-4": (nelson_rules, [1, 2, 3, 4]),
+        "Western Electric 1-4": (western_electric_rules, None),
+        "Nelson 1-8": (nelson_rules, None),
+    }
+    for name, rules in sets.items():
+        first = np.empty(series)
+        for i in range(series):
+            z = rng.normal(size=250)
+            # The last points of a stretch are not final: a pattern may still
+            # complete there. Lengthen until the first signal is clear of them.
+            while not (found := signals(z, rules)) or found[0] >= z.size - 20:
+                z = np.concatenate([z, rng.normal(size=250)])
+            first[i] = found[0] + 1
+        flagged = sum(
+            len(set(signals(rng.normal(size=1000), rules))) for _ in range(400)
+        )
+        error = first.std() / math.sqrt(series)
+        print(
+            f"  {name:21s} first false alarm after {first.mean():.0f} points "
+            f"(+-{error:.1f}), 1 point in {400_000 / flagged:.0f} flagged"
+        )
+
+
 def shapiro_wilk_size(rng: np.random.Generator) -> None:
     print("share of normal samples Shapiro-Wilk rejects at alpha = 5 %")
     for n, samples in ((5000, 2000), (20_000, 2000), (100_000, 600)):
@@ -121,6 +172,7 @@ def main() -> None:
     run_lengths(rng)
     gage_scatter(rng)
     shapiro_wilk_size(rng)
+    run_rule_cost(np.random.default_rng(SEED))
 
 
 if __name__ == "__main__":

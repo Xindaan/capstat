@@ -52,7 +52,7 @@ the recommended way to run it.
 If you *do* want to put it on the internet, here is what to know rather than a
 recommendation to follow.
 
-The web app is entirely static — all three routes prerender to HTML — so it can
+The web app is entirely static — every route prerenders to HTML — so it can
 go on any static host (GitHub Pages, Cloudflare Pages, Netlify; all free). The
 `output: "standalone"` setup in the web Dockerfile is for self-hosting the whole
 thing behind one server; a static host does not need it.
@@ -190,5 +190,6 @@ re-establish that what PyPI serves today is still what the tag holds.
 | `NEXT_PUBLIC_API_URL` | web (build time) | Where the browser reaches the API. Default `http://127.0.0.1:8000`. |
 
 The API is stateless and needs nothing else — no database, no secrets, no
-persistent volume. Uploaded files are parsed in memory and never written to
-disk.
+persistent volume. Uploaded files are never stored: up to 1 MB they stay in
+memory; a larger one is held in a temporary file (`$TMPDIR`, in the container
+`/tmp`) that is deleted when the request ends.

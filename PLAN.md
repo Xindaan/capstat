@@ -42,7 +42,7 @@ capstat/
 │   ├── api/                        # FastAPI, CSV/XLSX ingestion, stateless compute
 │   └── web/                        # Next.js App Router; generated TS client in lib/api-client/
 ├── docs/                           # mkdocs-material site
-├── .github/workflows/              # ci.yml, release.yml
+├── .github/workflows/              # ci.yml, publish.yml, release-please.yml
 ├── docker-compose.yml              # local stack: api + web
 └── LICENSE, README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY,
     AGENTS.md, CLAUDE.md, TASK.md, STATE.md, PLAN.md

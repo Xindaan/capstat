@@ -37,19 +37,28 @@ Run the same gates CI runs:
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
-uv run pytest --cov=capstat_core
+uv run python -m capstat_api.export_openapi --check
+uv run pytest --cov=capstat_core --cov=capstat_api
+uv run --group docs python scripts/gen_sources_page.py --check
+uv run --group docs mkdocs build --strict
 ```
 
-And, if you touched `apps/web`:
+And, if you touched `apps/web` or the API's request and response models (from
+`apps/web`, with Node 22):
 
 ```bash
+npm run check:api
 npm run lint
 npm run format:check
 npm test
 npm run build
+npm run test:e2e              # once before: npx playwright install chromium
 ```
 
-All must pass; coverage on capstat-core must stay ≥ 95 %. `npm run format`
+CI also builds both Docker images and runs the core's tests against the oldest
+numpy and scipy it declares; see `.github/workflows/ci.yml`.
+
+All must pass; coverage must stay ≥ 95 %. `npm run format`
 rewrites files in place; `format:check` only reports, which is what CI runs.
 The generated `lib/api-client/schema.d.ts` is deliberately left unformatted
 (see `apps/web/.prettierignore`) so that `npm run check:api` keeps working.

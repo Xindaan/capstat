@@ -24,18 +24,20 @@ The price of more rules
 Every rule added is another chance to cry wolf, and the cost is far steeper than
 it looks. On a perfectly stable process:
 
-* the 3-sigma test alone signals about once in 370 points (measured: 1 in 351);
-* all four Western Electric rules together, about once in 61;
-* all eight Nelson rules together, about once in **44**.
+* the 3-sigma test alone raises its first false alarm after 370 points on average;
+* Nelson 1-4, the default, after about 115;
+* all four Western Electric rules together, after about 90;
+* all eight Nelson rules together, after about **74**.
 
-So switching the full Nelson set on makes the chart roughly *eight times* as
-jumpy as the limit test alone -- not a little more sensitive, but an alarm on one
-point in forty-four of a process that is behaving perfectly. This is why Nelson
-himself advised against running all eight at once, and why both functions here
-take a subset. Choose the rules that match the failure you are actually looking
-for; do not switch them all on because they are there.
+So the full Nelson set cries wolf *five times* sooner than the limit test alone.
+It flags eight times as many points (1 in 44 against 1 in 370), because a run
+that goes on is flagged again at every further point. This is why Nelson himself
+advised against running all eight at once, and why both functions here take a
+subset. Choose the rules that match the failure you are actually looking for; do
+not switch them all on because they are there.
 
-(These rates are simulated in the test suite, not quoted from a textbook.)
+(Simulated, not quoted from a textbook: ``scripts/simulate_caveats.py`` for the
+run lengths, the test suite for the shares.)
 
 References
 ----------

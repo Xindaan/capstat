@@ -25,6 +25,8 @@ Reference file: `tests/references/normality.yaml`
 
 - **Anderson, T. W., & Darling, D. A. (1954). A test of goodness of fit. Journal of the American Statistical Association, 49(268), 765-769.**
   Statistic cross-validated against scipy.stats.anderson, an independent implementation, on all nine NIST StRD univariate datasets (see test_normality.py).
+- **statsmodels 0.15.0, statsmodels.stats.diagnostic.normal_ad (BSD-3-Clause)**
+  <https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.normal_ad.html> An implementation written independently of capstat's. Run once on the samples of the `ad-small-sample-end-to-end` case; statsmodels is not a dependency. It takes the raw readings, so it covers the small-sample adjustment as well as the p-value.
 - **D'Agostino, R. B., & Stephens, M. A. (1986). Goodness-of-Fit Techniques. Marcel Dekker.**
   <https://cran.r-project.org/package=nortest> Retrieved 2026-07-14.
 - **Stephens, M. A. (1974). EDF statistics for goodness of fit and some comparisons. JASA, 69(347), 730-737.**

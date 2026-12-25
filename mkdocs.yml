@@ -5,6 +5,8 @@ site_description: >-
 repo_url: https://github.com/Xindaan/capstat
 repo_name: Xindaan/capstat
 edit_uri: edit/main/docs/
+# Not 8000: that is the API, and both are open while writing about it.
+dev_addr: 127.0.0.1:8001
 
 theme:
   name: material

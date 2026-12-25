@@ -65,8 +65,9 @@ is group 14, and capstat asserts group 14 exactly.
 
 Three tests in the EWMA/CUSUM work turned out to be wrong, not the code. In the
 run-rules work a *docstring claim* was wrong: the full Nelson set was asserted
-to be "four times as jumpy" as the 3σ test. Simulation said eight times. The
-docstring now says eight, because the claim was simulated rather than repeated.
+to be "four times as jumpy" as the 3σ test. Simulation said it flags eight times
+as many points and raises its first false alarm five times sooner. The docstring
+now says both, because the claim was simulated rather than repeated.
 
 ## Where the numbers live
 
