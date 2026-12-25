@@ -1,6 +1,6 @@
 # STATE.md — capstat
 
-Date: 2026-12-24
+Date: 2026-12-25
 
 ## Goal
 
@@ -56,6 +56,7 @@ none
 
 ## Last done
 
+- 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
 - 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
   check added.
 - 2026-12-14: **T-0103, T-0104** (both breaking), **T-0123, T-0124**, each
@@ -64,7 +65,6 @@ none
   each with a negative probe; merged to local `main`.
 - 2026-12-04: **T-0121** whole-number sampling parameters (#58) and **T-0110**
   ingest robustness (#59) merged.
-- 2026-11-24: **v0.4.5 on PyPI** (review fixes of 2026-10-01, verified 19/19).
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)

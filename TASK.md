@@ -555,6 +555,16 @@
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
 
+- T-0127 (2026-12-25) **Vite 8.3.5 -> 8.3.7 in the web lockfile (Dependabot alert
+  111, GHSA-p4f5-76q4-ffq7 / CVE-2026-140097, CRITICAL).** Dev-only: Vite comes in
+  through vitest, the app itself is built with Next.js. `package.json` unchanged.
+  * Smallest fixed release; rolldown 1.2.15 -> 1.2.19, `source-map-js` 1.2.2 ->
+    1.3.0 and Vite's own postcss follow from its ranges. A plain `npm update vite`
+    would have jumped to 8.4.6, so the lock was made with npm 11.6.2 and a
+    temporary override in a scratch copy, then normalised with npm 10.9.9.
+  * `npm ci`, vitest 165/165, tsc, eslint and `next build` green; Playwright runs
+    in CI.
+
 - T-0081 (2026-12-24) **release-please drops a commit whose body has a line starting
   with `word(` -- diagnosed 2026-11-04, fixed upstream, closed by the
   maintainer without a check of our own (update of 2026-12-24 at the end).** The old
