@@ -28,10 +28,12 @@ jobs:
       # of those is done, this workflow will keep failing at the final step,
       # having already pushed its release branch.
       #
-      # Note: PRs opened with the default GITHUB_TOKEN do not trigger other
-      # workflows, so CI does not run on the release PR itself. The commits it
-      # summarises were each tested on main before landing. A PAT fixes that
-      # too, if you want CI on the PR.
+      # CI on the release PR waits for a click. For a pull request opened or
+      # updated with the GITHUB_TOKEN, GitHub creates the run and holds it until
+      # somebody with write access presses "Approve workflows to run". The steps
+      # are in docs/deployment.md. A CI run started through
+      # workflow_dispatch would not count for the PR, so this workflow does not
+      # try to start one.
       - uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json

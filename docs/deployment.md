@@ -90,7 +90,8 @@ everywhere it appears —
 
 - `packages/capstat-core/pyproject.toml` and its `__version__`
 - `apps/api/pyproject.toml` and its `__version__`
-- `apps/web/package.json`
+- `apps/web/package.json` and `apps/web/package-lock.json` (twice)
+- `uv.lock`, once for each workspace member
 - `apps/api/openapi.json` (`info.version`)
 
 That last one matters: the API's version is part of its published schema, and
@@ -102,46 +103,72 @@ The repository carries **one version for everything**. The core, the API and the
 web app are built and released together, so independent version numbers would
 imply a freedom that does not exist.
 
-!!! warning "`uv.lock` is not on that list — stamp it **on the release branch**"
-    The lock records a version for each workspace member and release-please
-    does not update it, so its release commit bumps the six files above and
-    leaves the lock a version behind. `uv sync --frozen` takes the lock as it
-    finds it rather than checking it against the manifests, so nothing on
-    `main` reports that.
+The lockfiles are stamped through path expressions in
+`release-please-config.json`. If one stops matching, release-please only logs a
+warning, so the test suite compares every stamp and CI installs with
+`uv sync --locked`: a release pull request with a missing stamp turns red. Do not
+merge it then. The tag is created at the merge commit, `publish` refuses a stale
+lock, and a stamp added later never reaches the tag: that version would be spent.
 
-    The refresh has to happen **before the merge, on the release branch**, not
-    after it. The tag is created at the release commit: a lock fixed afterwards
-    never reaches the tag, and `publish` checks the lock against the tag before
-    it builds — so the release would be refused at its own gate, permanently,
-    with no way to correct it but another version. This is not hypothetical;
-    0.4.0 was one merge away from exactly that.
+### Before merging the release pull request
 
-    So, with the release pull request open:
+GitHub holds back CI on pull requests that a workflow opens. The run exists, but
+waits for somebody with write access:
 
-    ```bash
-    git fetch origin release-please--branches--main--components--capstat
-    git checkout -B release-lock FETCH_HEAD
-    uv lock
-    uv run --no-project python scripts/check_lock_version.py v0.4.0   # the tag
-    # --no-project matters: a bare `uv run` syncs first, rewrites the lock,
-    # and the check then passes on a tree that was stale (T-0091).
-    git commit -am "chore(deps): stamp 0.4.0 into uv.lock with the rest of the release"
-    git push origin release-lock:release-please--branches--main--components--capstat
-    ```
+1. Open the release pull request and press **Approve workflows to run**.
+2. Wait until all checks are green, and look for `uv.lock` and
+   `package-lock.json` among the changed files.
+3. Merge. The push to `main` runs CI once more, on the commit the tag sits on.
+   That second run is the one `publish` asks about.
 
-    Then merge the release pull request. Squashing folds the stamp into the
-    release commit, which is where it belongs.
+Every push to `main` rebuilds the release pull request (`always-update`), so that
+it is always tested on the current state. An approval counts for one state only:
+approve last, right before merging. Checks started by hand (**Run workflow**) do
+not count for a pull request.
 
-    The check is not in CI on purpose: release-please's own commit would fail
-    it, so `main` would be red from the merge until a follow-up landed. The
-    release gate is where a stale lock has consequences, so that is where it
-    is caught.
+### Required checks on `main`
 
-!!! note "The release PR does not run CI"
-    Pull requests opened with the default `GITHUB_TOKEN` do not trigger other
-    workflows. The commits the PR summarises were each tested on `main` before
-    landing, so nothing is unverified — but if you want CI on the PR itself,
-    give the action a PAT with `repo` scope.
+A repository setting, not a file: only the maintainer can make it. Under
+**Settings > Rules > Rulesets > New branch ruleset**, target the default branch
+and require these status checks, with GitHub Actions as their source. Or, as a
+repository administrator:
+
+```bash
+gh api --method POST repos/Xindaan/capstat/rulesets --input - <<'JSON'
+{
+  "name": "main: required checks",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+  "rules": [{
+    "type": "required_status_checks",
+    "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [
+        {"context": "test (py3.11)", "integration_id": 15368},
+        {"context": "test (py3.12)", "integration_id": 15368},
+        {"context": "test (py3.13)", "integration_id": 15368},
+        {"context": "declared dependency floor", "integration_id": 15368},
+        {"context": "docs", "integration_id": 15368},
+        {"context": "images", "integration_id": 15368},
+        {"context": "web", "integration_id": 15368}
+      ]
+    }
+  }]
+}
+JSON
+```
+
+What it changes:
+
+- **Pushing straight to `main`** is refused unless the commit already has green
+  checks. Small commits to steering files go through a pull request too.
+- **release-please** keeps working: it writes to its own branch and creates the
+  tag. Its pull request cannot be merged before CI was approved and is green.
+- **Dependabot** pull requests run CI without approval. A red one can no longer
+  be merged.
+- **Renaming a job**, or changing the Python versions in the matrix, blocks every
+  pull request until the ruleset is changed as well.
 
 ## Publishing to PyPI
 
@@ -150,6 +177,20 @@ the **`publish`** workflow by hand from the Actions tab and names the tag to
 publish. It has no push, tag or release trigger, and it stops at the `pypi`
 environment's required reviewer before the upload — two deliberate gates,
 because a PyPI version number can never be reused, not even after a yank.
+
+It runs in three jobs:
+
+1. **Check and build.** Every CI job must have finished successfully on the
+   tagged commit; missing, running, skipped and cancelled all stop it
+   (`scripts/check_ci_passed.py`). Then the version stamps are compared with the
+   tag, and the wheel and the sdist are built. This job cannot publish.
+2. **Publish**, after the reviewer's approval. It is the only job PyPI trusts, and
+   it does nothing but upload the files of the first.
+3. **Verify** what PyPI serves, see below. If only this one fails, re-run it alone.
+
+CI needs a few minutes after the merge. If `publish` stops because it is still
+running, wait and start it again. If the commit has no CI run at all, start the
+**CI** workflow by hand and choose the tag as its ref.
 
 The upload itself uses trusted publishing (OIDC), so no API token exists to
 leak or rotate.

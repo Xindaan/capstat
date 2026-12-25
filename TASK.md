@@ -76,20 +76,10 @@
   flatters coarse-resolution data; ANOVA reacts correctly. A fix needs a
   resolution criterion with a reference (AIAG's resolution rule, recalled, not
   checked) -- a caveat or a pointer to ANOVA, not a new threshold invented here.
-- T-0113 **Release and CI hardening: what needs the maintainer.** The parts that
-  only touch this repository are done (see Done, 2026-12-25). Open, because each
-  changes how a release is made or what GitHub enforces:
-  * ARCH-17 / ARCH-12 with T-0082, together or not at all: `main` has no required
-    checks, and `publish` does not ask whether CI passed on the tagged commit.
-    Today every release PR gets its CI run only through the hand-made `uv.lock`
-    commit, so automating that stamp first would remove the one run there is.
-    Proposal, in this order: (1) a step in `publish.yml` that reads the
-    check-runs of the tag's commit and stops unless all are green (needs
-    `checks: read`); (2) split `publish.yml` into a build job without
-    `id-token` and an upload job that runs nothing but the PyPI action; (3) then
-    let release-please stamp `uv.lock` and `apps/web/package-lock.json` through
-    its `toml` and `json` updaters (tried offline in the review, ARCH-1); (4) require the `test`, `docs`, `images` and
-    `web` checks on `main`.
+- T-0113 **For the maintainer: required checks on `main`.** A repository setting,
+  the last open part. List, command and side effects: `docs/deployment.md`,
+  "Required checks on `main`". Afterwards nothing reaches `main` without green
+  checks, steering files included.
 
 - T-0115 **For the maintainer, report only: the steering files are mostly
   history.** (ARCH-9.) TASK.md 2462 lines, STATE.md 774 lines against the
@@ -151,27 +141,6 @@
 - ~~T-0057 **Result-card labels fell below WCAG AA**~~ -- **done 2026-08-23**:
   a measured `--muted` token replaces 51 uses of opacity steps that failed.
   See `## Done`.
-- T-0082 **`uv.lock` keeps the old version of the workspace members after a
-  release.** release-please stamps `0.3.0` into the two `pyproject.toml` files
-  through `extra-files`, but nothing updates `uv.lock`, which records the
-  version of each editable workspace member as well. After cutting 0.3.0 the
-  lock still said `capstat-api 0.2.1` and `capstat-core 0.2.1`.
-  Measured: it does **not** break CI -- `uv sync --frozen` succeeds either way,
-  so this is latent rather than red. What it costs is a stray two-line diff on
-  everyone's next `uv lock`, which is exactly the sort of thing that gets
-  committed by accident inside an unrelated change.
-  Corrected by hand for 0.3.0. Acceptance: the next release leaves the lock
-  consistent without hand-editing -- either by teaching release-please to update
-  `uv.lock` as an extra file, or by a release-time step that runs `uv lock` and
-  commits the result.
-  **Update 2026-10-01 (third review, ARCH-1):** the extra-files route is
-  open after all -- release-please's `toml` extra-file type is path-based
-  (`GenericToml` with a jsonpath, no annotation), and the review's gate measured
-  it rewriting exactly the two workspace-member version lines (release-please
-  17.11.2; not re-checked in the orchestrating session). Fix together with
-  T-0113 / ARCH-17: today the hand-made lock commit is the only CI run on the
-  release tree, and automating it removes that run.
-
 - T-0078 **Point positions are reported in two conventions.** Found while
   building the CLI, not by the review. The core's warnings quote raw 0-based
   indices -- "the moving range chart is out of control at [29, 30]" -- while
@@ -536,6 +505,35 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0113 (ARCH-17, ARCH-12) with T-0082 (2026-12-25) **A release is built only from
+  a commit that passed CI, and its lockfiles are stamped by release-please.**
+  Decided by the maintainer: before 0.6.0 goes out.
+  * What the tag sits on: the merge commit on `main`, where the push runs CI. All
+    jobs of the time ran and passed there for v0.4.5 and v0.5.0. But `publish`
+    for 0.5.0 was started a minute after the merge, with CI still running.
+  * `scripts/check_ci_passed.py` asks for every job of `ci.yml`; missing, running,
+    skipped, cancelled or neutral stop the release. Run against both real tags:
+    only "declared dependency floor" is missing, a job younger than they are.
+  * CI on `main` is no longer cancelled by the next push. That happened twice
+    (`7697bd4`, `187b8c5`) and would have blocked a release commit. CI can be
+    started by hand for a tag without a run.
+  * `publish.yml` has three jobs: build (no right to publish), publish (only
+    `id-token`, only two actions, environment `pypi` as before), verify.
+  * Found on the way: the lock check came after a `uv run` that repairs the lock,
+    so it could never fail (measured on a stale lock). It now comes first, and it
+    covers `package-lock.json`. CI installs with `uv sync --locked`.
+  * Stamps: tried with release-please 17.13.1 itself on this tree, 0.5.0 to 0.6.0,
+    without network. Two lines change in `uv.lock`, two in `package-lock.json`;
+    `uv lock` would write the same bytes, `uv sync --locked` and `npm ci` pass.
+  * `always-update`: without it release-please leaves an open release pull request
+    alone while its text stays the same, so #63 would have kept its old locks.
+  * CI on the release pull request: GitHub creates the run and holds it until
+    "Approve workflows to run" is pressed (documented; seen on #63 as
+    `action_required`, never pressed here so far). `workflow_dispatch` is no way
+    around it, those checks do not count for a pull request.
+  * Negative probes: 32 of 32 caught. Not tried: the three jobs on GitHub, which
+    only the next release runs.
 
 - T-0114 / ARCH-15 (2026-12-25) **The out-of-scope rule no longer forbids what was
   built.** Decided by the maintainer: `AGENTS.md` and `CONTRIBUTING.md` say "Do
