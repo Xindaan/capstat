@@ -565,7 +565,7 @@ uv run uvicorn capstat_api.main:app          # terminal 1: the API on :8000
 cd apps/web && npm install && npm run dev     # terminal 2: the app on :3000
 ```
 
-The web app needs Node 20.9 or newer (CI and the Docker image use 22). Then open
+The web app needs Node 20.9 or newer (CI and the Docker image use 26). Then open
 <http://localhost:3000>. The client's API base URL defaults to
 `http://127.0.0.1:8000`; override it at build time with `NEXT_PUBLIC_API_URL`.
 

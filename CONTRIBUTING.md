@@ -44,7 +44,7 @@ uv run --group docs mkdocs build --strict
 ```
 
 And, if you touched `apps/web` or the API's request and response models (from
-`apps/web`, with Node 22):
+`apps/web`, with Node 26; the tests need at least 22.12):
 
 ```bash
 npm run check:api
