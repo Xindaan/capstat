@@ -97,14 +97,6 @@
   PLAN.md marks out of scope", and in PLAN.md retitle the list "Out of scope"
   and drop acceptance sampling from it. The rest of T-0114 is done (see Done).
 
-- T-0129 **Run rules 5 and 6 at the start of a live chart (CHART-13).** A k-of-m
-  rule looks only at full windows, so `[2.5, 2.5]` fires nothing and the flag on
-  its second point appears once a third point exists. A finished series is judged
-  correctly; a chart extended reading by reading signals one point late, at the
-  very start only. The README says so since 2026-12-25. Fixing it (judge partial
-  windows of the first `m - 1` points) changes verdicts on series shorter than
-  `m`, so it needs a decision. The same holds for Western Electric 2 and 3.
-
 - T-0115 **For the maintainer, report only: the steering files are mostly
   history.** (ARCH-9.) TASK.md 2462 lines, STATE.md 774 lines against the
   shared convention (STATE: goal, 2-6 status bullets, 1-3 next actions). Open
@@ -550,6 +542,24 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0129 (2026-12-25) **k-of-m run rules signal with the reading that completes
+  them.** Decided by the maintainer: at once, not after a full window.
+  * Nelson 5 and 6, Western Electric 2 and 3 count back from each reading, over
+    what exists: `[2.5, 2.5]` flags the second point. Below `k` nothing fires.
+  * What changes: series shorter than `m` can now signal, and in longer ones an
+    early point is flagged beside the later one (`[2.5, 2.5, 2.5]`: points 2 and
+    3, before only 3). From the `m`-th reading on nothing changes, and no series
+    of `m` or more readings changes between "signal" and "no signal" (old and
+    new code compared on 40,000 random cases, new code also against a count
+    straight from the wording). The default, Nelson 1-4, is not affected.
+  * The other rules have no such gap, their `k` is their `m`. A test extends
+    charts reading by reading and holds that for all twelve rules.
+  * False-alarm figures simulated again, now with 20,000 series: 119 / 91 / 73
+    points to the first false alarm. Old and new code agree within the error;
+    the former 115 / 90 / 74 were 4,000 series' noise.
+  * Negative probes: 10 of 10 caught, the old code among them.
+  * Not marked as breaking: release-please would then propose 1.0.0.
 
 - T-0111 (2026-12-25) **Test-suite strength: the surviving mutants of the third
   review.** 143 mutants, the review's named ones plus neighbours, run against the

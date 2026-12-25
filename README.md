@@ -289,12 +289,11 @@ completed the pattern *and* the whole window, so a plot can highlight the run an
 not just its last point.
 
 A `k`-of-`m` rule (Nelson 5 and 6, Western Electric 2 and 3) fires on the point
-that **completes** the pattern, including when that point falls at the very start
-of a series — a process already out of control when the chart begins is flagged at
-its second or fourth point. It takes a full window of `m` points to look, though:
-a series shorter than that fires nothing, and on a chart you extend reading by
-reading, a flag on the second or fourth point appears only once the third or
-fifth has been plotted.
+that **completes** the pattern, including at the very start of a series: two
+points beyond 2σ on one side are two of three whatever the third one is, so a
+process already out of control when the chart begins is flagged at its second or
+fourth point. With fixed limits no signal of any rule depends on a later point: on
+a chart you extend reading by reading, a flag appears with its reading and stays.
 
 **The two standards disagree, and that is useful.** Western Electric rule 4 fires
 on **eight** consecutive points on one side; Nelson's rule 2 needs **nine**. A run
@@ -303,8 +302,8 @@ would expose an off-by-one in either implementation, and capstat tests it.
 
 > **Switching on more rules is not free.** On a perfectly stable process the 3σ
 > test alone raises its first false alarm after 370 points on average. With
-> Nelson 1–4, capstat's default, it comes after about 115; with all four Western
-> Electric rules after about 90; with all eight Nelson rules after about **74** —
+> Nelson 1–4, capstat's default, it comes after about 119; with all four Western
+> Electric rules after about 91; with all eight Nelson rules after about **73** —
 > *five times* sooner. Nelson himself advised against running all eight at once.
 > Pass a subset (`nelson_rules(chart, [1, 2, 3])`) and pick the rules that match
 > the failure you're actually hunting. (Simulated with
