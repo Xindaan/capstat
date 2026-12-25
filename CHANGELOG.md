@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.6.0](https://github.com/Xindaan/capstat/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* **core:** warn about dependent readings, short and small studies, and large n ([05a1210](https://github.com/Xindaan/capstat/commit/05a1210351d43e6d354e6318a9bec6b0117f0a22))
+
+
+### Bug fixes
+
+* **rules:** signal 2-of-3 and 4-of-5 patterns at once, not after a full window (T-0129) ([4e20915](https://github.com/Xindaan/capstat/commit/4e2091534b7f2d60321810b4e2bb9c000948bee4))
+
+
+### Documentation
+
+* correct what drifted and quote run rules as run lengths (T-0114) ([4bdbcc5](https://github.com/Xindaan/capstat/commit/4bdbcc5368c76ebd957080054a3d53a30f8906f3))
+* drop the v0.1 scope rule that forbade acceptance sampling (T-0114) ([30429df](https://github.com/Xindaan/capstat/commit/30429dfc11f2f600739cda481f4e1914e5f96396))
+* Node 26 in the README and the contributing guide ([1eba8a7](https://github.com/Xindaan/capstat/commit/1eba8a795811ae10682ab1a7256c6f1d3d7ebb3d))
+
+
+### Tests
+
+* **core,api:** pin limits, boundaries, codes, options and CLI output (T-0111) ([67bba84](https://github.com/Xindaan/capstat/commit/67bba84078e495a935300dda433fc5c3e85f1579))
+
 ## [0.5.0](https://github.com/Xindaan/capstat/compare/v0.4.5...v0.5.0) (2026-12-14)
 
 
