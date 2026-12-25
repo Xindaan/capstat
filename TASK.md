@@ -84,10 +84,6 @@
     let release-please stamp `uv.lock` and `apps/web/package-lock.json` through
     its `toml` and `json` updaters (tried offline in the review, ARCH-1); (4) require the `test`, `docs`, `images` and
     `web` checks on `main`.
-  * ARCH-8: no job starts the system as shipped. The two images are built and
-    never run, and the browser suite mocks the API. Proposal: in the `images`
-    job, `docker compose up -d --wait`, then one POST to `/compute/capability`
-    and one GET of the web page. Not added: it could not be tried here.
 
 - T-0114 **For the maintainer: a hard rule that forbids what was built
   (ARCH-15).** `AGENTS.md` and `CONTRIBUTING.md` say "Do not build anything
@@ -542,6 +538,15 @@
 ## Done
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
+
+- T-0113 / ARCH-8 (2026-12-25) **CI starts the containers it builds.** The
+  `images` job loads both images, runs `docker compose up --no-build --wait`,
+  posts five readings to `/compute/capability` (Cp and Pp checked against values
+  worked out by hand) and fetches the web page; logs on failure, always shut down.
+  * Tried here without Docker: the two check steps, taken from the workflow file,
+    against the real API and the standalone web server. They fail on a wrong
+    number, a refused request and a server that is down.
+  * Not tried: the container part. The first CI run on GitHub shows it.
 
 - T-0129 (2026-12-25) **k-of-m run rules signal with the reading that completes
   them.** Decided by the maintainer: at once, not after a full window.
