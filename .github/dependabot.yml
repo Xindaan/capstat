@@ -15,3 +15,27 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "ci"
+
+  # The web app has the fastest-moving advisories of the repository and pins
+  # next and react exactly, so nothing moves unless something proposes it.
+  # Minor and patch updates arrive as one pull request; CI judges it.
+  - package-ecosystem: "npm"
+    directory: "/apps/web"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      web-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  # Base images of the two containers.
+  - package-ecosystem: "docker"
+    directories: ["/apps/api", "/apps/web"]
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"

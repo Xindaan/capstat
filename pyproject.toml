@@ -114,8 +114,12 @@ module = ["scipy.*", "pandas.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["packages/capstat-core/tests", "apps/api/tests"]
+testpaths = ["packages/capstat-core/tests", "apps/api/tests", "scripts/tests"]
 addopts = "-ra --strict-markers"
+# numpy says "invalid value" or "divide by zero" at the moment a NaN is born.
+# One such line printed on every run for months and named a real defect that no
+# assertion saw (T-0097), so here it fails the test that caused it (T-0113).
+filterwarnings = ["error::RuntimeWarning"]
 
 [tool.coverage.run]
 branch = true

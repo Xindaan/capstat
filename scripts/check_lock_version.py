@@ -122,16 +122,16 @@ def main(argv: list[str] | None = None) -> int:
                 f"tag {args.tag} expects {wanted}, "
                 f"{ANCHOR.relative_to(ROOT)} says {expected}"
             )
-        expected = wanted
 
+    # Against the manifests, not the tag: `uv lock` writes what the manifests
+    # say. Compared with a mistyped tag every member looked stale, and the hint
+    # below sent the operator to run a command that changes nothing (T-0113).
     stale = {name: version for name, version in locked.items() if version != expected}
     for name, version in sorted(stale.items()):
         failures.append(f"uv.lock has {name} {version}, expected {expected}")
 
     if failures:
-        # The headline stays neutral: with a tag argument the disagreement can
-        # be the tag against the packages, which `uv lock` would not fix.
-        print(f"Versions do not all agree on {expected}:")
+        print("The versions do not all agree:")
         for failure in failures:
             print(f"  {failure}")
         if stale:

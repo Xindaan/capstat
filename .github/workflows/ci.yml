@@ -47,6 +47,32 @@ jobs:
       - name: Pytest with coverage
         run: uv run pytest --cov=capstat_core --cov=capstat_api --cov-report=term-missing
 
+  # The jobs above install the newest locked versions. The published package
+  # promises much older ones, and a promise nobody runs is a guess (T-0113).
+  # `lowest-direct` reads the floors out of the package's own pyproject.toml, so
+  # raising one there is all it takes to raise it here.
+  floor:
+    name: declared dependency floor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install the oldest versions capstat-core allows
+        run: |
+          uv venv --python 3.11 .floor
+          uv pip install --python .floor --resolution lowest-direct \
+            -r packages/capstat-core/pyproject.toml "pytest>=8" "pyyaml>=6"
+          uv pip install --python .floor --no-deps ./packages/capstat-core
+          uv pip list --python .floor
+
+      - name: Pytest (core)
+        run: .floor/bin/python -m pytest packages/capstat-core/tests
+
   docs:
     name: docs
     runs-on: ubuntu-latest
