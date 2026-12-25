@@ -17,7 +17,7 @@ correctness**, so the contribution rules center on validation.
   3. Make the reference test green.
   4. Only then expose the method via the API or UI.
 - `capstat-core` stays free of web dependencies (numpy + scipy only).
-- Do not build anything [PLAN.md](PLAN.md) marks out of scope for v0.1.
+- Do not build anything [PLAN.md](PLAN.md) marks out of scope.
 
 See [AGENTS.md](AGENTS.md) for the full working model (it applies to human and
 AI contributors alike).

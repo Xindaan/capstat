@@ -24,7 +24,7 @@ on this repository.
   green; (4) only then expose via API/UI. A method without a
   reference-validated test does not ship.
 - `capstat-core` stays free of web dependencies (numpy + scipy only).
-- Do not build anything PLAN.md marks out of scope for v0.1.
+- Do not build anything PLAN.md marks out of scope.
 - **`apps/web` runs Next.js 16, which diverges from most training data** —
   App Router APIs, conventions and file layout have all moved. Before writing
   frontend code, read the relevant guide under
