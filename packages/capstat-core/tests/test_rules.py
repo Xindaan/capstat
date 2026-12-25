@@ -12,6 +12,7 @@ which must not.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
@@ -213,7 +214,7 @@ def test_one_point_may_complete_several_patterns() -> None:
 def test_false_alarm_rates_are_what_we_claim_they_are() -> None:
     """Measured, not quoted. Turning on all eight Nelson rules makes the chart
     roughly eight times as jumpy as the limit test alone -- an alarm on one point
-    in forty-four of a process that is behaving perfectly.
+    in forty-three of a process that is behaving perfectly.
     """
     case = CASES["false-alarm-rates"]
     expected = case["expected"]
@@ -259,9 +260,8 @@ def test_the_documented_run_lengths_are_the_simulated_ones(
     first = []
     for _ in range(600):
         z: list[float] = []
-        # The last points are not final yet: a pattern may still complete there.
         found: tuple[RuleViolation, ...] = ()
-        while not found or found[0].point >= len(z) - 20:
+        while not found:
             z += rng.normal(size=200).tolist()
             found = rules(chart(z))
         first.append(found[0].point + 1)
@@ -395,14 +395,59 @@ def test_the_four_of_five_rule_also_fires_on_a_pattern_that_completes_early() ->
     ]
 
 
-def test_an_overlapping_pattern_is_reported_once_not_once_per_window() -> None:
-    """Three consecutive points beyond 2 sigma sit in two three-point windows,
-    and both complete at point 2. One point completing one rule is one
-    violation; reporting it twice would be duplication, not information."""
+def test_an_overlapping_pattern_is_reported_once_per_point() -> None:
+    """Three consecutive points beyond 2 sigma sit in several three-point
+    windows. The second and the third each complete the rule, and each is one
+    violation; one per window would be duplication, not information."""
     violations = nelson_rules(chart([2.5, 2.5, 2.5, 0.1]), [5])
-    assert len(violations) == 1
-    assert violations[0].point == 2
-    assert violations[0].window == (0, 1, 2)
+    assert [(v.point, v.window) for v in violations] == [(1, (0, 1)), (2, (0, 1, 2))]
+
+
+# ---------------------------------------------------------------------------
+# A live chart: the signal comes with the point, not after it (T-0129)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "example",
+    CASES["k-of-m-before-the-first-full-window"]["input"]["series"],
+    ids=lambda example: str(example["points"]),
+)
+def test_k_of_m_rules_do_not_wait_for_a_full_window(example: dict[str, Any]) -> None:
+    c = chart(example["points"])
+    two_of_three, four_of_five = example["two_of_three"], example["four_of_five"]
+    assert [v.point for v in nelson_rules(c, [5])] == two_of_three
+    assert [v.point for v in western_electric_rules(c, [2])] == two_of_three
+    assert [v.point for v in nelson_rules(c, [6])] == four_of_five
+    assert [v.point for v in western_electric_rules(c, [3])] == four_of_five
+
+
+@pytest.mark.parametrize("rules", [nelson_rules, western_electric_rules])
+def test_no_signal_depends_on_a_later_point(rules: Rules) -> None:
+    """Extend a chart reading by reading: what was signalled stays signalled,
+    and no earlier point is flagged afterwards. Holds for every rule."""
+    rng = np.random.default_rng(20261225)
+    # Two patterns complete before their window is full, then noise wide and
+    # narrow, a trend and two zigzags, so that every rule fires.
+    base = [
+        np.array([2.5, 2.5, 0.1, 0.1]),
+        np.array([1.5, 1.5, 1.5, 1.5, 0.1, 0.1]),
+        rng.normal(0.0, 2.0, 30),
+        rng.normal(0.0, 0.4, 30),
+        np.linspace(-1.0, 2.0, 30),
+        0.5 * (-1.0) ** np.arange(30),
+        1.5 * (-1.0) ** np.arange(30),
+    ]
+    seen: set[int] = set()
+    for series in base:
+        values = series.tolist()
+        final = rules(chart(values))
+        seen |= fired(final)
+        for n in range(1, len(values)):
+            assert rules(chart(values[:n])) == tuple(v for v in final if v.point < n)
+    assert seen == set(
+        NELSON_RULES if rules is nelson_rules else WESTERN_ELECTRIC_RULES
+    )
 
 
 def test_asymmetry_far_below_numpys_default_tolerance_is_still_asymmetry() -> None:
