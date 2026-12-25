@@ -562,12 +562,15 @@ Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
     printed numbers; body limits across chunks; CORS.
   * Found on the way and fixed: `capstat capability --target` promised Cpm and
     never printed it. It does now, in the text report and as `cpm` in `--json`.
-  * Negative probes against the new tests: unfinished, 12 of 12 caught so far
-    (the run was stopped to free the machine).
+  * Negative probes against the new tests: 184 mutants (the 143 above and 41 for
+    the CLI, CORS, codes and the release scripts), 183 caught. The survivor
+    removes one of two resets of the same counter in `sampling_scheme.py`, which
+    changes nothing; with both removed the new test fails.
 
 - T-0113 (2026-12-25) **Release and CI hardening, the part inside the repository.**
   * ARCH-14: wheel and sdist carry `LICENSE` (seen in a local build of both).
-  * ARCH-16: a numpy RuntimeWarning fails the test that caused it.
+  * ARCH-16: a numpy RuntimeWarning fails the test that caused it (probe: a 0/0
+    put into `describe()` passes without the filter and fails with it).
   * ARCH-10: tests for both release scripts, without network. The lock check sent
     people to `uv lock` when only the tag was wrong; fixed.
   * ARCH-5: CI job on the oldest numpy and scipy the package declares. Tried

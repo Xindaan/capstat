@@ -26,8 +26,9 @@ byte-verified release.
   1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
   vitest 165/165, Playwright 78/78.
 - **Branch `fix/t0111-t0114`, not merged, not pushed:** T-0111..T-0114 and
-  T-0128 (semver). Still to run there: the rest of the negative probes for
-  T-0111 and the full set of gates.
+  T-0128 (semver). Gates there: pytest 1332/1332, coverage 100 %, mypy
+  --strict, ruff, tsc, eslint, prettier, vitest 165/165, `next build`,
+  Playwright 78/78, mkdocs --strict.
 - **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3), T-0115
   and the maintainer's parts of T-0113 and T-0114.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
