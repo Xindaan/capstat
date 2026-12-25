@@ -55,8 +55,9 @@ npm run build
 npm run test:e2e              # once before: npx playwright install chromium
 ```
 
-CI also builds both Docker images and runs the core's tests against the oldest
-numpy and scipy it declares; see `.github/workflows/ci.yml`.
+CI also builds both Docker images, starts them and asks each one question, and
+runs the core's tests against the oldest numpy and scipy it declares; see
+`.github/workflows/ci.yml`.
 
 All must pass; coverage must stay ≥ 95 %. `npm run format`
 rewrites files in place; `format:check` only reports, which is what CI runs.
