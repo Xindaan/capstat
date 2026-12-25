@@ -25,19 +25,19 @@ Every rule added is another chance to cry wolf, and the cost is far steeper than
 it looks. On a perfectly stable process:
 
 * the 3-sigma test alone raises its first false alarm after 370 points on average;
-* Nelson 1-4, the default, after about 115;
-* all four Western Electric rules together, after about 90;
-* all eight Nelson rules together, after about **74**.
+* Nelson 1-4, the default, after about 119;
+* all four Western Electric rules together, after about 91;
+* all eight Nelson rules together, after about **73**.
 
 So the full Nelson set cries wolf *five times* sooner than the limit test alone.
-It flags eight times as many points (1 in 44 against 1 in 370), because a run
+It flags eight times as many points (1 in 43 against 1 in 370), because a run
 that goes on is flagged again at every further point. This is why Nelson himself
 advised against running all eight at once, and why both functions here take a
 subset. Choose the rules that match the failure you are actually looking for; do
 not switch them all on because they are there.
 
 (Simulated, not quoted from a textbook: ``scripts/simulate_caveats.py`` for the
-run lengths, the test suite for the shares.)
+figures, repeated in the test suite.)
 
 References
 ----------
@@ -182,32 +182,27 @@ def _runs_on_one_side(z: npt.NDArray[np.float64], length: int) -> list[tuple[int
 def _k_of_m_beyond(
     z: npt.NDArray[np.float64], k: int, m: int, threshold: float
 ) -> list[tuple[int, ...]]:
-    """Windows of `m` points holding at least `k` beyond `threshold` sigma on the
-    same side, reported at the point that completes the pattern.
+    """Every point beyond `threshold` sigma that is at least the `k`-th such point
+    on its side among the last `m`, with the qualifying points up to it.
 
-    The signal belongs on the *last qualifying* point, which is what the caller
-    derives from the returned indices -- not on the last point of the window.
-    Those are two different things, and conflating them costs alarms: a window
-    like ``[2.5, 2.5, 0.1]`` completes at its second point, and demanding that
-    the third one qualify too means the pattern never signals at all. The stale
-    case this once guarded against (``[3.1, 2.5, 0.2]`` must not flag the
-    harmless point 2) is already handled by reporting ``max(qualifying)``, which
-    is point 1 there.
+    The signal belongs on the *last qualifying* point, not on the last point of
+    a window: ``[2.5, 2.5, 0.1]`` completes at its second point, and the third
+    is harmless. Looking back from each qualifying point gives exactly that.
 
-    A pattern spanning several overlapping windows completes once, so windows
-    resolving to the same signal point are reported once -- keeping the earliest,
-    which carries the fullest run.
+    Near the start fewer than `m` points exist. They are judged as they are: `k`
+    qualifying points among fewer than `m` stay `k` of `m` whatever comes next,
+    so the signal is certain and waiting for the window to fill would only delay
+    it (T-0129). No signal ever depends on a later point.
     """
-    by_signal: dict[int, tuple[int, ...]] = {}
-    for start in range(len(z) - m + 1):
-        window = z[start : start + m]
-        for sign in (1.0, -1.0):
-            qualifying = np.flatnonzero(sign * window > threshold)
+    found: list[tuple[int, ...]] = []
+    for sign in (1.0, -1.0):
+        beyond = sign * z > threshold
+        for point in np.flatnonzero(beyond):
+            start = max(0, int(point) - m + 1)
+            qualifying = start + np.flatnonzero(beyond[start : point + 1])
             if qualifying.size >= k:
-                indices = tuple(int(start + i) for i in qualifying)
-                by_signal.setdefault(max(indices), indices)
-                break
-    return [by_signal[point] for point in sorted(by_signal)]
+                found.append(tuple(int(i) for i in qualifying))
+    return found
 
 
 def _monotone_runs(

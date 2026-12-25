@@ -72,8 +72,8 @@ cases:
       points.
     expected:
       nelson_rule_1_only: 0.0027      # the theoretical 3-sigma rate, 1 in 370
-      all_nelson_rules: 0.023         # 1 in 44
-      all_western_electric_rules: 0.016  # 1 in 61
+      all_nelson_rules: 0.023         # 1 in 43
+      all_western_electric_rules: 0.016  # 1 in 62
     tolerance:
       rel: 0.35   # a simulated rate over a finite sample; the order is the point
 
@@ -82,14 +82,35 @@ cases:
     description: >
       Points until the first false alarm on a stable process, on average (the
       in-control average run length). Simulated with
-      scripts/simulate_caveats.py: 4,000 series, standard error 1.4 and 1.1
+      scripts/simulate_caveats.py: 20,000 series, standard error 0.6 and 0.5
       points. The test repeats it with 600 series, whose standard error is 4 %;
       the tolerance is a little under four of those.
     expected:
-      western_electric: 90
-      nelson_all_eight: 74
+      western_electric: 91
+      nelson_all_eight: 73
     tolerance:
       rel: 0.15
+
+  - id: k-of-m-before-the-first-full-window
+    method: run_rules
+    description: >
+      Two of three and four of five while fewer than three or five points exist.
+      Two points beyond 2 sigma on one side are two of three whatever the third
+      one is, so the rule fires at once (decided 2026-12-25, T-0129); with fewer
+      than two, or with points on both sides, it stays silent. Constructed from
+      the wording above; the expected values are the 0-based points that
+      complete the rule.
+    input:
+      series:
+        - {points: [2.5], two_of_three: [], four_of_five: []}
+        - {points: [2.5, 2.5], two_of_three: [1], four_of_five: []}
+        - {points: [-2.5, -2.5], two_of_three: [1], four_of_five: []}
+        - {points: [2.5, -2.5], two_of_three: [], four_of_five: []}
+        - {points: [2.5, 0.1], two_of_three: [], four_of_five: []}
+        - {points: [1.5, 1.5, 1.5], two_of_three: [], four_of_five: []}
+        - {points: [1.5, 1.5, 1.5, 1.5], two_of_three: [], four_of_five: [3]}
+        - {points: [-1.5, -1.5, -1.5, -1.5], two_of_three: [], four_of_five: [3]}
+        - {points: [1.5, 1.5, -1.5, 1.5], two_of_three: [], four_of_five: []}
 
   - id: eight-versus-nine-on-one-side
     method: run_rules

@@ -135,15 +135,22 @@ nothing gets reported twice under two names. Each violation carries the point
 that completed the pattern *and* the whole window, so a plot can highlight the
 run rather than just its last point.
 
+A `k`-of-`m` rule (Nelson 5 and 6, Western Electric 2 and 3) fires as soon as `k`
+points meet it, even if fewer than `m` have been plotted: two points beyond 2σ on
+one side are two of three whatever the third one is. With fixed limits no signal
+of any rule depends on a later point, so a chart extended reading by reading
+flags each point when it is made, and never one in hindsight. Limits estimated
+from the readings move with every new one, and flags can move with them.
+
 !!! warning "More rules are not free"
     What they cost, on a perfectly stable process with known limits:
 
     | Rules | Points to the first false alarm, on average | Share of points flagged |
     |---|---:|---:|
     | 3σ limits alone | 370 | 1 in 370 |
-    | Nelson 1-4 (the default) | 115 | 1 in 73 |
-    | Western Electric 1-4 | 90 | 1 in 59 |
-    | Nelson 1-8 | 74 | 1 in 44 |
+    | Nelson 1-4 (the default) | 119 | 1 in 73 |
+    | Western Electric 1-4 | 91 | 1 in 62 |
+    | Nelson 1-8 | 73 | 1 in 43 |
 
     The first column is the average run length (ARL) that textbooks compare
     charts by. The second rises faster, because a run that goes on is flagged
@@ -152,9 +159,8 @@ run rather than just its last point.
     are hunting.
 
     The first row is exact (1 / 0.0027). The others are simulated, not quoted
-    from a textbook: 4,000 series and 400,000 points per row
-    (`scripts/simulate_caveats.py`), with a standard error of about 1.5 % on the
-    run lengths.
+    from a textbook: 20,000 series and 2,000,000 points per row
+    (`scripts/simulate_caveats.py`), with a standard error of about 1 % or less.
 
 ### The default: Nelson 1-4
 

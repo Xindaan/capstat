@@ -131,8 +131,8 @@ Tier 3 — MSA / Gage R&R (Week 2–3, credibility centerpiece):
   components explicitly (clamp-to-zero, reported).
 - Bias, linearity, stability — AIAG MSA-4 worked examples.
 
-Out of scope for v0.1 (roadmap only): acceptance sampling (AQL/ISO 2859),
-multi-user auth, persistence/database, server-side PDF endpoint.
+Out of scope (roadmap only): multi-user auth, persistence/database, server-side
+PDF endpoint.
 
 ## Milestones
 
