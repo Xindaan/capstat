@@ -5,6 +5,12 @@ name: publish
 # the Actions tab. Even then it stops at the `pypi` environment's required
 # reviewer before the upload -- a second, human gate.
 #
+# Three jobs, so that the right to publish is held as briefly as possible
+# (T-0113). `build` refuses a commit that has not passed CI, then builds and
+# checks the files; it installs and runs third-party code and cannot publish.
+# `publish` can, and does nothing but hand those files to PyPI. `verify` only
+# reads. A failed `verify` can be re-run alone, without a second upload.
+#
 # It uploads over PyPI trusted publishing (OIDC), so no API token is created,
 # stored, or rotated. The trusted publisher on PyPI is configured for this exact
 # repo, this workflow filename (publish.yml), and this environment (pypi); all
@@ -35,20 +41,19 @@ permissions:
   contents: read
 
 jobs:
-  publish:
-    name: build and publish capstat-core to PyPI
+  build:
+    name: check and build capstat-core
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/capstat-core/
     permissions:
-      id-token: write # required for trusted publishing; nothing else
+      contents: read
+      checks: read # to see whether CI passed on the tagged commit
     steps:
-      # The tag, not the branch. A tag that does not exist fails here, which is
+      # The tag, not the branch, spelled out so that a branch of the same name
+      # cannot stand in for it. A tag that does not exist fails here, which is
       # the intended outcome: a typo must not silently fall back to a default.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Install uv
         # v7, not v8 -- see the note in ci.yml: v8 dropped the workflow that
@@ -56,6 +61,28 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
+
+      # First, because nothing after it matters if the answer is no. Anything
+      # but "ran and succeeded" stops the release, a run still in progress too.
+      - name: Verify that CI passed on the tagged commit
+        env:
+          TAG: ${{ inputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --no-project python scripts/check_ci_passed.py "${TAG}"
+
+      # The locks carry the version too. release-please stamps them since T-0113;
+      # until then it was done by hand, and on 2026-09-19 uv.lock still said 0.3.0
+      # while the packages, the tag and PyPI had all moved to 0.3.1 (T-0087). A
+      # stale lock does not change what gets uploaded -- the wheel is built from
+      # the tree -- but AGENTS.md requires the tag to stamp every file that
+      # carries the version.
+      #
+      # Before the build: any `uv run` without --no-project repairs uv.lock on the
+      # way (T-0091). This step used to come after one, so it could never fail.
+      - name: Verify the lockfiles stamp the tag's version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: uv run --no-project python scripts/check_lock_version.py "${TAG}"
 
       - name: Build capstat-core (sdist + wheel)
         run: |
@@ -86,22 +113,48 @@ jobs:
           test -f "dist/capstat_core-${expected}-py3-none-any.whl" \
             || { echo "::error::no wheel for ${expected} in dist/"; ls -la dist; exit 1; }
 
-      # uv.lock carries the version too, and nothing else in the repo keeps it
-      # honest: release-please does not touch it, and `uv sync --frozen` takes
-      # it as it finds it. On 2026-09-19 it still said 0.3.0 while the packages,
-      # the tag and PyPI had all moved to 0.3.1 (T-0087). A stale lock does not
-      # change what gets uploaded -- the wheel is built from the tree -- but it
-      # is a file that carries the version disagreeing with the release, and
-      # AGENTS.md requires the tag to stamp every one of them.
-      - name: Verify uv.lock stamps the tag's version
-        env:
-          TAG: ${{ inputs.tag }}
-        run: uv run --no-project python scripts/check_lock_version.py "${TAG}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # PyPI trusts this repository, this file name and this environment; all three
+  # are what they were when it was one job. Keep `id-token` out of the others,
+  # and keep checkouts and builds out of this one.
+  publish:
+    name: publish capstat-core to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/capstat-core/
+    permissions:
+      id-token: write # required for trusted publishing; nothing else
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
 
       - name: Publish to PyPI (trusted publishing)
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+
+  verify:
+    name: verify what PyPI serves
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
 
       # The one check that reads PyPI rather than this runner: a fresh
       # environment installs the version from pypi.org, and every installed
@@ -112,8 +165,8 @@ jobs:
       # `--no-project` because the script is stdlib-only: it needs an
       # interpreter, not the workspace's dependencies.
       #
-      # PyPI accepts an upload before it serves it, and this step starts about a
-      # second after the previous one finishes -- which failed two healthy
+      # PyPI accepts an upload before it serves it, and this step starts within
+      # seconds of it -- which failed two healthy
       # releases in a row before this was understood (T-0093).
       #
       # `--wait` is 900s because PyPI's CDN caches each view of a project with

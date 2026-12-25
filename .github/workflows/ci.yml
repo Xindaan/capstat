@@ -4,10 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand, for a release tag whose commit has no CI run: `publish` refuses a
+  # commit without one. It does not help a pull request -- GitHub does not count
+  # checks from this trigger there.
+  workflow_dispatch:
 
+# A new push to a pull request replaces the run of the old one. On `main` every
+# commit keeps its own run: one of them is the release commit, and `publish`
+# needs its result, whatever is pushed after it (T-0113).
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -29,8 +36,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
 
+      # --locked, not --frozen: a lock that disagrees with the manifests fails
+      # here, the version stamps of a release included. It has to be this first
+      # command, because a bare `uv run` would quietly repair the lock (T-0091).
       - name: Sync dependencies
-        run: uv sync --frozen
+        run: uv sync --locked
 
       - name: Ruff (lint)
         run: uv run ruff check .
