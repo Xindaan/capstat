@@ -26,11 +26,11 @@ byte-verified release.
   1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
   vitest 165/165, Playwright 78/78.
 - **T-0111..T-0114 and T-0128 (semver) on `main`** since 2026-12-25 (`ef5e168`).
-- **Branch `feat/t0129-container-regel`, not merged, not pushed:** T-0129 (run
+- **Via pull request `feat/t0129-container-regel`** (2026-12-25): T-0129 (run
   rules signal at once), ARCH-8 (CI starts the containers), ARCH-15 (scope
   rule). Gates there: pytest 1343/1343, coverage 100 %, mypy --strict, ruff,
   tsc, eslint, prettier, vitest 165/165, `next build`, Playwright 78/78,
-  mkdocs --strict. The container job itself has only GitHub to run on.
+  mkdocs --strict. The container job runs on GitHub only.
 - **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3), T-0115
   and the maintainer's part of T-0113.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
@@ -64,7 +64,7 @@ none
 
 ## Last done
 
-- 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** on the branch above.
+- 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** via pull request.
 - 2026-12-25: **T-0111..T-0114, T-0128** merged.
 - 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
 - 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
