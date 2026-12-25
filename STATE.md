@@ -5,9 +5,8 @@ Date: 2026-12-25
 ## Goal
 
 Reference-validated SPC / capability / MSA library (Python) + FastAPI +
-Next.js frontend as a professional MIT open-source project. Released: v0.5.0
-(tagged; on PyPI, its files not yet recorded here as compared with the tag).
-`capstat-core` 0.4.1, 0.4.2, 0.4.3 and 0.4.5 are on PyPI, each verified
+Next.js frontend as a professional MIT open-source project. Released: v0.5.0.
+`capstat-core` 0.4.1, 0.4.2, 0.4.3, 0.4.5 and 0.5.0 are on PyPI, each verified
 byte-identical to its tag (`scripts/verify_pypi_release.py`). v0.4.0 and v0.4.4
 stay tagged and unpublished (docs-only); `publish` is manual.
 
@@ -31,6 +30,11 @@ byte-verified release.
   rule). Gates there: pytest 1343/1343, coverage 100 %, mypy --strict, ruff,
   tsc, eslint, prettier, vitest 165/165, `next build`, Playwright 78/78,
   mkdocs --strict. The container job runs on GitHub only.
+- **Branch `ci/publish-safeguards`, not merged:** T-0113 with T-0082, to go in
+  before 0.6.0 (pull request #63). `publish` asks for green CI on the tag, only
+  the upload job may publish, release-please stamps both lockfiles. Gates: pytest
+  1387/1387, coverage 100 %, the rest as above; Playwright not run (web
+  unchanged, green on GitHub at `1eba8a7`).
 - **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3), T-0115
   and the maintainer's part of T-0113.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
@@ -49,13 +53,13 @@ byte-verified release.
 ## With the maintainer
 
 - Confirm or edit the proposed success criterion above (Outcome is yours).
-- **T-0113:** CI check before `publish`, split of the publish job, required
-  checks on `main`.
+- **T-0113:** required checks on `main` (setting; command in `docs/deployment.md`).
 
 ## Next actions
 
-1. Compare the published 0.5.0 with its tag:
-   `uv run --no-project python scripts/verify_pypi_release.py 0.5.0`.
+1. **Release 0.6.0** as described in `docs/deployment.md`: merge the branch
+   above, see both lockfiles in #63, approve its CI, merge, wait for CI on
+   `main`, run `publish` with `v0.6.0`.
 2. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
 
 ## Dates
@@ -64,13 +68,12 @@ none
 
 ## Last done
 
+- 2026-12-25: **T-0113 (ARCH-17, ARCH-12), T-0082** on the branch above.
 - 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** via pull request.
 - 2026-12-25: **T-0111..T-0114, T-0128** merged.
 - 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
 - 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
   check added.
-- 2026-12-14: **T-0103, T-0104** (both breaking), **T-0123, T-0124**, each
-  with a negative probe.
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)
