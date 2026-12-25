@@ -25,12 +25,14 @@ byte-verified release.
   T-0123, T-0124. Gates: pytest
   1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
   vitest 165/165, Playwright 78/78.
-- **Branch `fix/t0111-t0114`, not merged, not pushed:** T-0111..T-0114 and
-  T-0128 (semver). Gates there: pytest 1332/1332, coverage 100 %, mypy
-  --strict, ruff, tsc, eslint, prettier, vitest 165/165, `next build`,
-  Playwright 78/78, mkdocs --strict.
+- **T-0111..T-0114 and T-0128 (semver) on `main`** since 2026-12-25 (`ef5e168`).
+- **Branch `feat/t0129-container-regel`, not merged, not pushed:** T-0129 (run
+  rules signal at once), ARCH-8 (CI starts the containers), ARCH-15 (scope
+  rule). Gates there: pytest 1343/1343, coverage 100 %, mypy --strict, ruff,
+  tsc, eslint, prettier, vitest 165/165, `next build`, Playwright 78/78,
+  mkdocs --strict. The container job itself has only GitHub to run on.
 - **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3), T-0115
-  and the maintainer's parts of T-0113 and T-0114.
+  and the maintainer's part of T-0113.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
   case exists (decided 2026-11-04).
 - Steering-file commits are `chore` (T-0094); an open release PR is normal.
@@ -48,9 +50,7 @@ byte-verified release.
 
 - Confirm or edit the proposed success criterion above (Outcome is yours).
 - **T-0113:** CI check before `publish`, split of the publish job, required
-  checks on `main`, a job that starts the containers.
-- **T-0114:** the out-of-scope rule in `AGENTS.md` names acceptance sampling.
-- **T-0129:** should rules 5 and 6 signal before their first full window?
+  checks on `main`.
 
 ## Next actions
 
@@ -64,14 +64,13 @@ none
 
 ## Last done
 
-- 2026-12-25: **T-0111..T-0114, T-0128** on the branch above.
+- 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** on the branch above.
+- 2026-12-25: **T-0111..T-0114, T-0128** merged.
 - 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
 - 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
   check added.
 - 2026-12-14: **T-0103, T-0104** (both breaking), **T-0123, T-0124**, each
   with a negative probe.
-- 2026-12-14: **T-0122, T-0107, T-0108 (MSA-1/4/6), T-0109, T-0101** fixed,
-  each with a negative probe; merged to local `main`.
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)
