@@ -534,6 +534,10 @@ Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
     around it, those checks do not count for a pull request.
   * Negative probes: 32 of 32 caught. Not tried: the three jobs on GitHub, which
     only the next release runs.
+  * Run for real with 0.6.0 (2026-12-25): both lockfiles stamped in #63, its CI
+    started by approval, all three `publish` jobs green, PyPI 20/20 files
+    byte-identical with the tag. Asked within seconds of the upload,
+    `verify_pypi_release.py` once reported a missing sdist; the repeat was green.
 
 - T-0114 / ARCH-15 (2026-12-25) **The out-of-scope rule no longer forbids what was
   built.** Decided by the maintainer: `AGENTS.md` and `CONTRIBUTING.md` say "Do
