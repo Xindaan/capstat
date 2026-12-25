@@ -12,8 +12,8 @@
   the work landed; a stale Doing block is the one that costs a session.)
 
 ## Backlog
-- T-0130 **Three major web updates that fail CI (seen 2026-12-25).**
-  * vitest 5 (PR #67) needs `@types/node` newer than 20; retry once PR #70 is in.
+- T-0130 **Two major web updates that fail CI (seen 2026-12-25).** vitest 5
+  passed once `@types/node` was at 26 and is in.
   * eslint 10 (PR #68): `eslint-plugin-react` calls the removed
     `context.getFilename`; waits for a plugin release that supports eslint 10.
   * typescript 7 (PR #69): `openapi-typescript` 7.13.0 does not accept it.
