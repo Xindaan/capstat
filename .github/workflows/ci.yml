@@ -106,15 +106,18 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # Build only -- nothing is pushed. The point is that the deployment
-      # artifacts cannot rot: a Dockerfile that stopped building would otherwise
-      # only be discovered at deploy time.
+      # Nothing is pushed. The point is that the deployment artifacts cannot
+      # rot: a Dockerfile that stopped building, or an image that builds and does
+      # not start, would otherwise only be discovered at deploy time. The tags are
+      # the names compose gives its own builds, so it runs exactly these images.
       - name: Build API image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/api/Dockerfile
           push: false
+          load: true
+          tags: capstat-api
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -124,8 +127,42 @@ jobs:
           context: .
           file: apps/web/Dockerfile
           push: false
+          load: true
+          tags: capstat-web
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Start both containers
+        run: docker compose -p capstat up -d --no-build --wait --wait-timeout 120
+
+      # Readings 1..5 against 0 and 6, by hand: the mean moving range is 1, so
+      # sigma within is 1/d2 = sqrt(pi)/2 and Cp = 2/sqrt(pi); sigma overall is
+      # sqrt(2.5), so Pp = 1/sqrt(2.5).
+      - name: The API computes
+        run: |
+          curl --silent --show-error --fail-with-body --max-time 30 \
+            --header "Content-Type: application/json" \
+            --data '{"data": [1, 2, 3, 4, 5], "lsl": 0, "usl": 6}' \
+            --output report.json http://127.0.0.1:8000/compute/capability \
+            || { cat report.json; exit 1; }
+          jq '{cp, pp}' report.json
+          jq -e '((.cp - 1.1283792) | fabs) < 1e-6 and ((.pp - 0.6324555) | fabs) < 1e-6' report.json
+
+      # The web image has no health check, so --wait only knows it is running.
+      - name: The web page answers
+        run: |
+          curl --silent --show-error --fail --max-time 30 \
+            --retry 15 --retry-delay 2 --retry-all-errors \
+            --output page.html http://127.0.0.1:3000/
+          grep --quiet "<title>capstat" page.html
+
+      - name: Container logs
+        if: failure()
+        run: docker compose -p capstat logs --no-color
+
+      - name: Stop the containers
+        if: always()
+        run: docker compose -p capstat down --volumes
 
   web:
     name: web
