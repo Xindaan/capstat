@@ -67,7 +67,7 @@ none
 ## Last done
 
 - 2026-12-27: **T-0078** messages count points from 1; **T-0130** eslint 10. On
-  branch `fix/kleinpaket-2026-12-27`, not merged. pytest 1388/1388, coverage
+  `main` (`a8f507c`), CI green. pytest 1388/1388, coverage
   100 %, vitest 165/165, Playwright 78/78.
 - 2026-12-25: **Release 0.6.0**, with T-0113 (ARCH-17, ARCH-12) and T-0082.
 - 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** via pull request.

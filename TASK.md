@@ -516,7 +516,7 @@ Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
   PR #68 failed at 07:33 on 2026-12-25 and passed after its rebase at 08:16. The
   peer ranges of three plugins still end at eslint 9, so `npm ci` prints
   ERESOLVE warnings and installs. Checked that rules still fire: a missing `key`
-  is reported. PR #68 is superseded once this is merged.
+  is reported. PR #68 closed itself after the merge.
 - T-0113 (ARCH-17, ARCH-12) with T-0082 (2026-12-25) **A release is built only from
   a commit that passed CI, and its lockfiles are stamped by release-please.**
   Decided by the maintainer: before 0.6.0 goes out.
