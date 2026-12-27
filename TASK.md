@@ -12,11 +12,20 @@
   the work landed; a stale Doing block is the one that costs a session.)
 
 ## Backlog
-- T-0130 **Two major web updates that fail CI (seen 2026-12-25).** vitest 5
-  passed once `@types/node` was at 26 and is in.
-  * eslint 10 (PR #68): `eslint-plugin-react` calls the removed
-    `context.getFilename`; waits for a plugin release that supports eslint 10.
-  * typescript 7 (PR #69): `openapi-typescript` 7.13.0 does not accept it.
+- T-0130 **TypeScript 7 in the web app waits for its tools (PR #69).** Checked
+  2026-12-27 with `npm view`: `openapi-typescript` 7.13.0 (latest) accepts
+  `^5.x` only, `typescript-eslint` 8.77.0 (latest) `<6.1.0`. Both have to move
+  first. Open for the maintainer: leave the pull request open, or let dependabot
+  ignore this major. The eslint half is done, see `## Done`.
+- T-0131 **The control chart labels the raw ends of its value axis.** Seen
+  2026-12-27 while re-shooting the README figures: `9.817666116206594` and
+  `-0.019735999999999906` stand on the axis and squeeze the plot, because
+  `yAxisExtent` (`apps/web/lib/control-chart-option.ts`) hands ECharts unrounded
+  bounds. The CL label also runs into the line on the moving-range chart.
+  Likely fix, not tried: `axisLabel.showMinLabel` and `showMaxLabel` off.
+  Acceptance: no label with more digits than the limits; then re-shoot
+  `docs/images`, whose control chart still shows the warning text from before
+  T-0078.
 
 - **Third review 2026-10-01 (Opus 5.5 orchestrating nine Sonnet reviewers and
   four Opus verification gates; source read plus execution, a live browser
@@ -141,18 +150,6 @@
 - ~~T-0057 **Result-card labels fell below WCAG AA**~~ -- **done 2026-08-23**:
   a measured `--muted` token replaces 51 uses of opacity steps that failed.
   See `## Done`.
-- T-0078 **Point positions are reported in two conventions.** Found while
-  building the CLI, not by the review. The core's warnings quote raw 0-based
-  indices -- "the moving range chart is out of control at [29, 30]" -- while
-  the web app and the CLI both count points from 1, the way a person reads a
-  chart. In the CLI's output both now appear in one block: "out of control at
-  point(s): 30, 31" directly above a warning naming [29, 30] for the same two
-  points.
-  Not fixed here: it is pre-existing, it touches warning text several tests
-  assert on, and it is the kind of change that should be one deliberate commit
-  rather than a rider on a feature. The honest options are to make the core's
-  warnings 1-based (and say so), or to state the convention in each message.
-  Acceptance: one convention, or every message that quotes an index says which.
 - ~~T-0063 **The compute endpoints accept a body of any size**~~ -- **decided
   and done 2026-09-02.** The maintainer chose a byte limit in middleware (10 MB,
   413, mirroring `/ingest`) over a per-field `max_length`, so the published
@@ -506,6 +503,20 @@
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
 
+- T-0078 (2026-12-27) **Messages count points from 1, fields from 0.** The two
+  control-chart warnings were the only messages that quoted an index; they now
+  say "at point 10" or "at points 30, 31", the numbers on the chart axis and in
+  the CLI. `violations`, `RuleViolation.point` and the JSON stay 0-based, and the
+  README says so. Other messages with positions (lots, CSV rows, columns) already
+  counted from 1. Negative check: with the old numbering the core test and the
+  CLI test both fail.
+- T-0130, eslint half (2026-12-27) **eslint 10 is in.** The crash on
+  `context.getFilename` is gone since `eslint-config-next` 16.5.3 (PR #65), which
+  wraps the plugins (`dist/rule-context.js`); no plugin release was needed. CI on
+  PR #68 failed at 07:33 on 2026-12-25 and passed after its rebase at 08:16. The
+  peer ranges of three plugins still end at eslint 9, so `npm ci` prints
+  ERESOLVE warnings and installs. Checked that rules still fire: a missing `key`
+  is reported. PR #68 is superseded once this is merged.
 - T-0113 (ARCH-17, ARCH-12) with T-0082 (2026-12-25) **A release is built only from
   a commit that passed CI, and its lockfiles are stamped by release-please.**
   Decided by the maintainer: before 0.6.0 goes out.

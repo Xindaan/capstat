@@ -196,12 +196,16 @@ The X-bar chart above looks perfectly healthy. It isn't. Its limits are computed
 incomparable things and the X-bar limits derived from it mean nothing. capstat
 judges the dispersion chart first and says so:
 
-> *"the R chart is out of control at [9]. Judge this first: the X-bar limits are
+> *"the R chart is out of control at point 10. Judge this first: the X-bar limits are
 > computed from the dispersion estimate, so while the spread is unstable those
 > limits — and any verdict drawn from them — mean nothing. Fix the spread, then
 > re-chart."*
 
 `in_control` is the AND of both charts, never just the location chart.
+
+Fields such as `violations` and `RuleViolation.point` are Python indices and
+count from 0. Every message counts from 1, like the web app and the CLI: index 9
+is point 10.
 
 Other things capstat tells you rather than leaving you to know:
 

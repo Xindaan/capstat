@@ -1,6 +1,6 @@
 # STATE.md — capstat
 
-Date: 2026-12-25
+Date: 2026-12-27
 
 ## Goal
 
@@ -47,15 +47,18 @@ byte-verified release.
   and the CLI exit code).
 - **Keep `release-please-action` at v5.0.3 or later:** older ones drop a commit
   whose body has a line starting with `word(` (T-0081).
-- **T-0078:** core warnings quote 0-based indices, app and CLI count from 1.
+- **T-0131:** the control chart prints unrounded axis ends; the README figure is
+  from before that and before T-0078.
 
 ## With the maintainer
 
 - Confirm or edit the proposed success criterion above (Outcome is yours).
+- T-0130: keep PR #69 (TypeScript 7) open, or ignore that major in dependabot.
 
 ## Next actions
 
-1. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
+1. **T-0131** axis labels of the control chart, then re-shoot the figures.
+2. **T-0108** MSA-3 -- needs a sourced resolution criterion first.
 
 ## Dates
 
@@ -63,12 +66,13 @@ none
 
 ## Last done
 
+- 2026-12-27: **T-0078** messages count points from 1; **T-0130** eslint 10. On
+  branch `fix/kleinpaket-2026-12-27`, not merged. pytest 1388/1388, coverage
+  100 %, vitest 165/165, Playwright 78/78.
 - 2026-12-25: **Release 0.6.0**, with T-0113 (ARCH-17, ARCH-12) and T-0082.
 - 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** via pull request.
 - 2026-12-25: **T-0111..T-0114, T-0128** merged.
 - 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
-- 2026-12-24: **T-0081** closed: the defect is fixed in release-please, no
-  check added.
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)

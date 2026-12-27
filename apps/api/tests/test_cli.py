@@ -635,6 +635,7 @@ def test_the_chart_counts_points_from_one_and_exits_three_on_request(
     assert code == 0
     assert "  individuals, out of control at point(s): 5\n" in out
     assert "  moving range, out of control at point(s): 4, 5\n" in out
+    assert "moving range chart is out of control at points 4, 5. " in out
     assert "rule 1 at point 5" in out
     _, out, _ = run(capsys, "chart", file, "--rules", "1", "--json")
     printed = json.loads(out)

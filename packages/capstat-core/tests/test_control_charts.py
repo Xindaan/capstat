@@ -768,3 +768,19 @@ def test_a_location_signal_is_not_offered_when_the_spread_is_out() -> None:
     assert pair.location.violations and pair.dispersion.violations
     assert "control-chart.dispersion-out-of-control" in _codes(pair)
     assert "control-chart.location-out-of-control" not in _codes(pair)
+
+
+def test_messages_count_points_from_one_and_fields_from_zero() -> None:
+    """The chart axis, the CLI and the message name a point by the same number;
+    only the field is an index (T-0078)."""
+    subgroups = np.tile([99.0, 100.0, 101.0], (20, 1))
+    subgroups[4] += 10.0  # the average moves, the range stays
+    pair = xbar_r_chart(subgroups)
+    assert pair.location.violations == (4,)
+    assert "X-bar chart is out of control at point 5, while" in pair.warnings[0]
+
+    readings = [10.0, 10.1] * 10
+    readings[4] = 15.0
+    pair = i_mr_chart(readings)
+    assert pair.dispersion.violations == (3, 4)
+    assert "moving range chart is out of control at points 4, 5. " in pair.warnings[0]

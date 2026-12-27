@@ -205,6 +205,16 @@ def _as_subgroups(x: npt.ArrayLike) -> npt.NDArray[np.float64]:
     return arr
 
 
+def _points_text(violations: tuple[int, ...]) -> str:
+    """Name points the way a person reads a chart: counted from 1.
+
+    ``ControlChart.violations`` stays 0-based, for indexing; only prose counts
+    from 1, as the web app and the CLI do (T-0078).
+    """
+    numbers = ", ".join(str(i + 1) for i in violations)
+    return f"point {numbers}" if len(violations) == 1 else f"points {numbers}"
+
+
 def _pair_warnings(
     *,
     phase: Phase,
@@ -221,7 +231,7 @@ def _pair_warnings(
             Caveat(
                 "control-chart.dispersion-out-of-control",
                 f"the {dispersion.name} chart is out of control at "
-                f"{list(dispersion.violations)}. Judge this first: the "
+                f"{_points_text(dispersion.violations)}. Judge this first: the "
                 f"{location.name} limits are computed from the dispersion estimate, "
                 f"so while the spread is unstable those limits -- and any verdict "
                 f"drawn from them -- mean nothing. Fix the spread, then re-chart.",
@@ -232,7 +242,7 @@ def _pair_warnings(
             Caveat(
                 "control-chart.location-out-of-control",
                 f"the {location.name} chart is out of control at "
-                f"{list(location.violations)}, while the spread is stable. The "
+                f"{_points_text(location.violations)}, while the spread is stable. The "
                 f"process centre has moved.",
             )
         )

@@ -294,10 +294,8 @@ def _cmd_chart(args: argparse.Namespace, out: Any) -> int:
             file=out,
         )
         for chart in (pair.location, pair.dispersion):
-            # Counted from 1, the way a person reads a chart and the way the
-            # web app labels its points. Note that the core's own warnings
-            # below quote the raw 0-based indices, so the same excursion can
-            # appear under two numbers in one report -- see TASK.md T-0078.
+            # Counted from 1, the way a person reads a chart, and like the web
+            # app's labels and the core's warnings below.
             points = ", ".join(str(i + 1) for i in chart.violations) or "none"
             print(f"  {chart.name}, out of control at point(s): {points}", file=out)
         rule_names = ", ".join(str(r) for r in args.rules) or "none"
