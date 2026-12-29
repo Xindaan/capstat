@@ -5,7 +5,7 @@
 # workspace member -- a context of apps/api alone could not see it.
 
 # --- build ------------------------------------------------------------------
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 
 COPY --from=ghcr.io/astral-sh/uv:0.5 /uv /usr/local/bin/uv
 
@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --package capstat-api --no-dev
 
 # --- runtime ----------------------------------------------------------------
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # Run as a non-root user: this image serves untrusted uploads (CSV/XLSX parsed
 # by pandas/openpyxl), so it should not be root if that parsing ever misbehaves.
