@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/Xindaan/capstat/compare/v0.6.0...v0.6.1) (2027-01-01)
+
+
+### Bug fixes
+
+* **charts:** count points from 1 in the out-of-control warnings (T-0078) ([a8f507c](https://github.com/Xindaan/capstat/commit/a8f507ccef2bf6105c3192866599e075c9e58047))
+* **core:** handle subnormal chart widths on NumPy 1.26 (T-0132) ([6ec541a](https://github.com/Xindaan/capstat/commit/6ec541ac8f65a3bc277370b9b4f2b78b81582fb1))
+* **core:** preserve chart limits and lag-1 decisions across scales (T-0132, T-0133) ([e77a3c4](https://github.com/Xindaan/capstat/commit/e77a3c4139d7e8e85e6bb46637a4ebc411065bad))
+
 ## [0.6.0](https://github.com/Xindaan/capstat/compare/v0.5.0...v0.6.0) (2026-12-25)
 
 
