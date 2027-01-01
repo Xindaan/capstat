@@ -113,6 +113,19 @@ def test_strict_turns_survive_changes_of_units(scale: float) -> None:
     ]
 
 
+@pytest.mark.parametrize("rules", [nelson_rules, western_electric_rules])
+def test_subnormal_widths_still_require_symmetry(rules: Rules) -> None:
+    width = math.ulp(0.0)
+    points = (0.0, width, 2 * width)
+    matched = ControlChart("I", points, ControlLimits(0.0, -width, width), (2,))
+    skewed = ControlChart("I", points, ControlLimits(0.0, -2 * width, width), ())
+    with np.errstate(all="raise"):
+        assert [v.point for v in rules(matched, [1])] == [2]
+        with pytest.raises(ValueError, match="not symmetric"):
+            rules(skewed, [1])
+        assert np.geterr()["under"] == "raise"
+
+
 def test_runs_use_the_original_side_of_the_centre_line() -> None:
     # The sign would be lost in sigma units on this very wide chart.
     c = ControlChart(

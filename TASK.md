@@ -504,14 +504,24 @@
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
 
 - T-0132 (2027-01-01) **Nelson 1-4 use direct comparisons.**
-  `rules.py:171-244,296-305,357-366` checks overlapping runs with Boolean masks.
+  `rules.py:176-249,301-310,362-371` checks overlapping runs with Boolean masks.
   At a limit of 0.007 the next higher float used to round back to three sigma.
   Rule 1 now uses the same comparison as the chart for both rule sets.
   Rule 4 recognises fourteen strictly alternating readings at +/-1e-200.
   The limits alone are quiet but the default verdict is unstable.
-  Evidence in `test_rules.py:89-124`, `test_stability.py:36-39` and
+  Evidence in `test_rules.py:89-137`, `test_stability.py:36-39` and
   `apps/api/tests/test_compute.py:375-386`. With the old rules, 10 of 12 new
   core cases failed. With the fix, the two core test files passed 79/79.
+  Follow-up on the [dependency floor run](https://github.com/Xindaan/capstat/actions/runs/53097294897/job/164422062010)
+  at `e77a3c4`. Under NumPy 1.26.0 the relative tolerance in
+  `np.isclose` underflowed at the smallest positive float with
+  `np.errstate(all="raise")`. The same exception reproduced in the
+  isolated function on NumPy 1.24.3. In `rules.py:146-160` only the
+  symmetry check allows underflow. The tolerance still rounds to zero
+  and unequal subnormal widths are rejected. The two rule sets now have
+  explicit symmetry and error-policy checks in `test_rules.py:116-126`.
+  Repeating the commands below passed 1,429 tests with 100 % core and
+  API coverage plus the separate tag test. Ruff and strict mypy passed.
 - T-0133 (2027-01-01) **Lag-1 warnings survive changes of units.**
   `_autocorrelation.py:26-121` gets the scale from the two extrema, multiplies
   by a power of two (`ldexp` at extreme exponents) and removes the residual

@@ -19,7 +19,8 @@ byte-verified release.
 
 - **T-0132 and T-0133** fix control chart limits, alternating runs and
   lag-1 decisions on top of `c6d12d4`. No package release in this change.
-  TASK.md records the commands, 1,428 passing Python tests in two runs,
+  T-0132 also covers the NumPy 1.26 underflow found in CI run 53097294897.
+  TASK.md records the commands, 1,430 passing Python tests in two runs,
   100 % core and API coverage, and the timing comparison.
 - **Released baseline 0.6.0** (2026-12-25, `72bce58`). The manual publish
   safeguards are T-0113 and T-0082. Local deployment remains the decision

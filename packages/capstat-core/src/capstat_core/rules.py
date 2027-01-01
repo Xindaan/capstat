@@ -143,7 +143,12 @@ def _chart_sigma(chart: ControlChart) -> float:
     # reported patterns that do not exist (T-0069). The relative tolerance is
     # what this comparison always meant; it survives the last-ulp difference
     # between ``center + spread`` and ``center - spread``.
-    if above <= 0.0 or not np.isclose(above, below, rtol=1e-9, atol=0.0):
+    # NumPy 1.26 can raise while multiplying the relative tolerance by
+    # a subnormal width. A tolerance that rounds to zero requires equality.
+    # Keep that comparison local so the caller's error policy is restored.
+    with np.errstate(under="ignore"):
+        invalid = above <= 0.0 or not np.isclose(above, below, rtol=1e-9, atol=0.0)
+    if invalid:
         raise ValueError(
             f"the {chart.name} chart's limits are not symmetric about its centre "
             f"line (upper is {above:.4g} above, lower is {below:.4g} below), so "
@@ -152,7 +157,7 @@ def _chart_sigma(chart: ControlChart) -> float:
             f"on a dispersion chart."
         )
 
-    return above / 3.0
+    return float(above) / 3.0
 
 
 def _resolve(
