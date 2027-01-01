@@ -503,6 +503,115 @@
 
 Older Done entries (before 2026-10-01): `docs/task_done_bis_2026-Q3.md`.
 
+- T-0132 (2027-01-01) **Nelson 1-4 use direct comparisons.**
+  `rules.py:171-244,296-305,357-366` checks overlapping runs with Boolean masks.
+  At a limit of 0.007 the next higher float used to round back to three sigma.
+  Rule 1 now uses the same comparison as the chart for both rule sets.
+  Rule 4 recognises fourteen strictly alternating readings at +/-1e-200.
+  The limits alone are quiet but the default verdict is unstable.
+  Evidence in `test_rules.py:89-124`, `test_stability.py:36-39` and
+  `apps/api/tests/test_compute.py:375-386`. With the old rules, 10 of 12 new
+  core cases failed. With the fix, the two core test files passed 79/79.
+- T-0133 (2027-01-01) **Lag-1 warnings survive changes of units.**
+  `_autocorrelation.py:26-121` gets the scale from the two extrema, multiplies
+  by a power of two (`ldexp` at extreme exponents) and removes the residual
+  mean. Near warning thresholds, a grid check on the original readings
+  proves when both sums were exact and reuses the deviations buffer. The
+  remaining close cases use integer products. Both callers compare the
+  rounded coefficient. The margin selects the arithmetic only and grows
+  with sample size to allow for accumulation in long dot products.
+  `test_lag1_precision.py:42-184` covers the RMS resolution boundary,
+  extreme scales, offsets, 64 seeded series and 34 chart / 36 normality
+  cases near the warning boundaries. Against the old calculation, 13 of
+  the initial 15 tests failed. Twelve more check the scaling switch, offsets
+  and repeated blocks. The reference formula and certified cases remain in
+  `tests/references/nist_strd_univariate.yaml`, with the band in
+  `tests/references/control_charts.yaml`. Other descriptive moments and the
+  sigma zones for Nelson 5-8 are outside this change.
+
+  **Checks for T-0132 and T-0133.** From this worktree root on Python 3.12.15
+  with numpy 2.5.1 and the unchanged local checkout at `c6d12d4` in `$BASE`.
+  These commands record the original layout. To repeat the benchmark after
+  integration, point `BASE` to a separate checkout at that exact commit
+  and use the same Python environment for both runs.
+  Both test runs together passed 1,428 tests. The first passed 1,427 with
+  100 % core and API statement and branch coverage and one SciPy Shapiro
+  warning at n=100,000 in `test_limits.py`. The separate tag test passed
+  using its own temporary Git repository with all Git transports denied
+  (`scripts/tests/test_release_gates.py:333-356`). Ruff passed, 72 files
+  already formatted. Strict mypy passed on 71 files. No frontend or release run.
+
+  ```sh
+  export BASE="$PWD/../../capstat"
+  export PATH="$BASE/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
+  export PYTHONPATH="$PWD/packages/capstat-core/src:$PWD/apps/api/src"
+  export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1
+  ruff check --no-cache .
+  ruff format --check --no-cache .
+  MYPYPATH="$PYTHONPATH" python -B -m mypy --strict
+  mkdir -p .pytest_cache
+  export TMPDIR="$PWD/.pytest_cache"
+  python -B -m pytest -q \
+    --deselect=scripts/tests/test_release_gates.py::test_only_a_tag_is_a_release \
+    --cov --cov-report=term-missing --cov-fail-under=95 --tb=short
+  GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL= \
+    GIT_TERMINAL_PROMPT=0 python -B -m pytest -q \
+    scripts/tests/test_release_gates.py::test_only_a_tag_is_a_release --tb=short
+  PYTHONPATH="$BASE/packages/capstat-core/src" python -B scripts/benchmark_rules.py
+  PYTHONPATH="$PWD/packages/capstat-core/src" python -B scripts/benchmark_rules.py
+  ```
+
+  Local medians from those last two commands, seven timed samples each.
+  The rules include every returned window. Lag-1 uses five calls per sample.
+  These measure synthetic core workloads without HTTP or plotting.
+
+  | Workload | c6d12d4 (ms) | Worktree (ms) |
+  | --- | ---: | ---: |
+  | Nelson 1-4, 8,000 normal readings, 116 hits | 80.233 | 0.346 |
+  | Nelson 1-4, 8,000 alternating, 7,987 hits | 100.514 | 10.295 |
+  | Lag-1, 8,192 normal readings | 0.0181 | 0.0225 |
+  | Lag-1, 8,192 at exactly 1/5, whole numbers | 0.0197 | 0.0355 |
+
+  **T-0133 scaling check (separate run).** Use the same environment as above.
+
+  ```sh
+  PYTHONPATH="$BASE/packages/capstat-core/src" python -B scripts/benchmark_rules.py --lag1-scaling
+  PYTHONPATH="$PWD/packages/capstat-core/src" python -B scripts/benchmark_rules.py --lag1-scaling
+  ```
+
+  | Readings | c6d12d4 ms | Worktree ms | c6d12d4 peak bytes | Worktree peak bytes |
+  | --- | ---: | ---: | ---: | ---: |
+  | 8,192 normal | 0.0173 | 0.0216 | 131,464 | 66,780 |
+  | 8,192 at 1/5, whole | 0.0171 | 0.0336 | 131,464 | 66,780 |
+  | 8,192 at 1/5, half | 0.0171 | 0.0323 | 131,464 | 66,780 |
+  | 8,192 at 1/5, fine | 0.0172 | 6.3257 | 131,464 | 66,780 |
+  | 65,536 normal | 0.0919 | 0.1084 | 1,048,968 | 525,532 |
+  | 65,536 at 1/5, whole | 0.0926 | 0.1836 | 1,048,968 | 525,532 |
+  | 65,536 at 1/5, half | 0.0923 | 0.1813 | 1,048,968 | 525,532 |
+  | 65,536 at 1/5, fine | 0.0889 | 50.4505 | 1,048,968 | 525,532 |
+
+  Each time is the median of seven untraced batches of five calls, per call.
+  Treat these as local observations. The boundary series repeat the same
+  zero-mean block ending in zero, multiplied by 1, 0.5 or `1 + 2**-40`.
+  Each exact ratio is 1/5. For the fine series, `c6d12d4` returned
+  0.20000000000000004 and 0.20000000000004511. Both would cross the
+  normality threshold. The worktree returns 0.2 for all six cases. Fine
+  readings still need the slower exact recomputation.
+
+  A separate in-memory comparison alternated the first corrected version
+  and this version seven times. At 65,536 values the medians went from
+  0.26081 to 0.11103 ms for normal data (three calls per batch) and from
+  36.43696 to 0.20042 ms for the whole-number boundary (one per batch).
+  This was a local development check. The commands above compare the
+  reproducible baselines, the original checkout and the final worktree.
+
+  Peak bytes are the median of three separate single-call `tracemalloc`
+  peaks with the float64 input already allocated. The 524,288-byte NumPy
+  control buffer registered 524,384 bytes in each checkout. Between the two
+  sizes the peak grew by 16 bytes per extra reading on `c6d12d4` and 8 in
+  the worktree, including the fine case. The trace excludes untracked
+  native memory and does not measure total process memory.
+
 - T-0078 (2026-12-27) **Messages count points from 1, fields from 0.** The two
   control-chart warnings were the only messages that quoted an index; they now
   say "at point 10" or "at points 30, 31", the numbers on the chart axis and in

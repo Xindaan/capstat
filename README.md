@@ -292,6 +292,12 @@ gets reported twice under two names. Each `RuleViolation` carries the point that
 completed the pattern *and* the whole window, so a plot can highlight the run and
 not just its last point.
 
+For example, fourteen readings alternating between `-1e-200` and `1e-200`
+trigger Nelson rule 4 on the last reading. The same series also produces a
+separate independence warning. Its lag-1 autocorrelation is `-13/14`.
+See [the chart checks](docs/methods/control-charts.md) for how the two
+signals affect a study.
+
 A `k`-of-`m` rule (Nelson 5 and 6, Western Electric 2 and 3) fires on the point
 that **completes** the pattern, including at the very start of a series: two
 points beyond 2σ on one side are two of three whatever the third one is, so a

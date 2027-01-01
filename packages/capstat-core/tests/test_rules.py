@@ -11,6 +11,8 @@ which must not.
 
 from __future__ import annotations
 
+import math
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -81,6 +83,46 @@ def test_eight_on_one_side_fires_western_electric_but_not_nelson() -> None:
 def test_nelson_1_one_point_beyond_three_sigma() -> None:
     assert 1 in fired(nelson_rules(chart([0.0, 0.0, 3.5, 0.0]), [1]))
     assert 1 not in fired(nelson_rules(chart([0.0, 0.0, 2.9, 0.0]), [1]))
+
+
+@pytest.mark.parametrize("rules", [nelson_rules, western_electric_rules])
+def test_rule_one_compares_to_actual_chart_limits(rules: Rules) -> None:
+    # Dividing the first outside point by (limit / 3) rounds back to 3.
+    limit = 0.007
+    outside = math.nextafter(limit, math.inf)
+    c = ControlChart(
+        "I",
+        (-outside, -limit, limit, outside),
+        ControlLimits(0.0, -limit, limit),
+        (0, 3),
+    )
+    assert tuple(v.point for v in rules(c, [1])) == c.violations
+
+
+@pytest.mark.parametrize(
+    "scale", [math.ulp(0.0), 1e-200, 1e-164, 1.0, 1e160, sys.float_info.max]
+)
+def test_strict_turns_survive_changes_of_units(scale: float) -> None:
+    # All 13 steps in every 14-point window change direction. Neither steps
+    # nor their products need to be representable. Count overlaps as well.
+    c = ControlChart("I", (-scale, scale) * 8, ControlLimits(0.0, -scale, scale), ())
+    with np.errstate(all="raise"):
+        hits = nelson_rules(c, rules=[1, 2, 3, 4])
+    assert [(v.rule, v.point, v.window) for v in hits] == [
+        (4, i, tuple(range(i - 13, i + 1))) for i in range(13, 16)
+    ]
+
+
+def test_runs_use_the_original_side_of_the_centre_line() -> None:
+    # The sign would be lost in sigma units on this very wide chart.
+    c = ControlChart(
+        "I",
+        (1e-200,) * 10 + (0.0,) + (-1e-200,) * 9,
+        ControlLimits(0.0, -3e200, 3e200),
+        (),
+    )
+    assert [v.point for v in nelson_rules(c, [2])] == [8, 9, 19]
+    assert [v.point for v in western_electric_rules(c, [4])] == [7, 8, 9, 18, 19]
 
 
 def test_nelson_2_nine_points_on_the_same_side() -> None:

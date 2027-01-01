@@ -372,6 +372,20 @@ def test_stability_matches_core_and_nests_the_chart(client: TestClient) -> None:
     )
 
 
+def test_stability_preserves_both_signals_on_small_readings(client: TestClient) -> None:
+    readings = [-1e-200, 1e-200] * 7
+    response = client.post("/compute/stability", json={"measurements": readings})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stable"] is False
+    assert body["chart"]["in_control"] is True
+    (hit,) = body["rule_violations"]
+    assert (hit["rule"], hit["point"], hit["window"]) == (4, 13, list(range(14)))
+    assert "control-chart.autocorrelated" in {
+        w["code"] for w in body["chart"]["warnings"]
+    }
+
+
 def test_stability_reports_run_rules_and_lets_the_caller_choose(
     client: TestClient,
 ) -> None:

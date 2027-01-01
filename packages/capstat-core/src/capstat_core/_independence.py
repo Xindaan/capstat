@@ -35,16 +35,9 @@ import math
 import numpy as np
 import numpy.typing as npt
 
+from capstat_core._autocorrelation import autocorrelation_band
 from capstat_core.caveats import Caveat
 from capstat_core.descriptive import lag1_autocorrelation
-
-#: The 97.5 % point of the standard normal, for a two-sided 5 % band.
-_Z_975 = 1.959963984540054
-
-
-def autocorrelation_band(n: int) -> float:
-    """Half-width of the 95 % band for the lag-1 autocorrelation of white noise."""
-    return _Z_975 / math.sqrt(n)
 
 
 def autocorrelation_caveat(

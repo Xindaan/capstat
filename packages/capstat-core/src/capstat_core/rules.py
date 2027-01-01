@@ -49,7 +49,6 @@ NIST/SEMATECH e-Handbook of Statistical Methods, section 6.3.2.
 
 from __future__ import annotations
 
-import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -57,6 +56,7 @@ import numpy as np
 import numpy.typing as npt
 
 from capstat_core.control_charts import ControlChart
+from capstat_core.control_charts import _violations as _outside_limits
 
 __all__ = [
     "DEFAULT_NELSON_RULES",
@@ -118,8 +118,8 @@ class RuleViolation:
     window: tuple[int, ...]
 
 
-def _standardise(chart: ControlChart) -> npt.NDArray[np.float64]:
-    """Points expressed in sigma units from the centre line.
+def _chart_sigma(chart: ControlChart) -> float:
+    """Validate symmetry even for rule subsets that use no sigma zones.
 
     Sigma is recovered from the chart's own limits, which are three-sigma limits
     by construction.
@@ -152,8 +152,7 @@ def _standardise(chart: ControlChart) -> npt.NDArray[np.float64]:
             f"on a dispersion chart."
         )
 
-    sigma = above / 3.0
-    return (np.asarray(chart.points, dtype=np.float64) - center) / sigma
+    return above / 3.0
 
 
 def _resolve(
@@ -169,14 +168,33 @@ def _resolve(
     return sorted(set(requested))
 
 
-def _runs_on_one_side(z: npt.NDArray[np.float64], length: int) -> list[tuple[int, ...]]:
-    """Windows of `length` consecutive points strictly on one side of zero."""
-    found: list[tuple[int, ...]] = []
-    for start in range(len(z) - length + 1):
-        window = z[start : start + length]
-        if np.all(window > 0.0) or np.all(window < 0.0):
-            found.append(tuple(range(start, start + length)))
-    return found
+def _all_in_row(mask: npt.NDArray[np.bool_], width: int) -> npt.NDArray[np.bool_]:
+    """One result per possible start, including overlapping runs.
+
+    Shift the mask once per position in the pattern. The largest pattern
+    needs twelve comparisons per window, regardless of the series length.
+    """
+    count = mask.size - width + 1
+    if count <= 0:
+        return np.empty(0, dtype=np.bool_)
+    matches = mask[:count].copy()
+    for offset in range(1, width):
+        matches &= mask[offset : offset + count]
+    return matches
+
+
+def _windows(matches: npt.NDArray[np.bool_], length: int) -> list[tuple[int, ...]]:
+    """Allocate index tuples only for complete patterns."""
+    return [tuple(range(i, i + length)) for i in np.flatnonzero(matches).tolist()]
+
+
+def _runs_on_one_side(
+    values: npt.NDArray[np.float64], center: float, length: int
+) -> list[tuple[int, ...]]:
+    """Compare with the centre directly. A tie breaks both runs."""
+    above = _all_in_row(values > center, length)
+    below = _all_in_row(values < center, length)
+    return _windows(above | below, length)
 
 
 def _k_of_m_beyond(
@@ -209,27 +227,20 @@ def _monotone_runs(
     values: npt.NDArray[np.float64], length: int
 ) -> list[tuple[int, ...]]:
     """Windows of `length` points strictly increasing or strictly decreasing."""
-    found: list[tuple[int, ...]] = []
-    for start in range(len(values) - length + 1):
-        window = values[start : start + length]
-        steps = np.diff(window)
-        if np.all(steps > 0.0) or np.all(steps < 0.0):
-            found.append(tuple(range(start, start + length)))
-    return found
+    up = _all_in_row(values[1:] > values[:-1], length - 1)
+    down = _all_in_row(values[1:] < values[:-1], length - 1)
+    return _windows(up | down, length)
 
 
 def _alternating_runs(
     values: npt.NDArray[np.float64], length: int
 ) -> list[tuple[int, ...]]:
     """Windows of `length` points whose direction flips at every step."""
-    found: list[tuple[int, ...]] = []
-    for start in range(len(values) - length + 1):
-        steps = np.diff(values[start : start + length])
-        if np.any(steps == 0.0):
-            continue
-        if all(a * b < 0.0 for a, b in itertools.pairwise(steps)):
-            found.append(tuple(range(start, start + length)))
-    return found
+    # Each interior point must be a strict peak or trough. Multiplying
+    # successive steps can round a negative product to zero (T-0132).
+    left, middle, right = values[:-2], values[1:-1], values[2:]
+    turns = ((middle > left) & (middle > right)) | ((middle < left) & (middle < right))
+    return _windows(_all_in_row(turns, length - 2), length)
 
 
 def _violations(
@@ -271,7 +282,7 @@ def nelson_rules(
         pattern -- that is information, not duplication.
     """
     wanted = _resolve(rules, NELSON_RULES, "Nelson")
-    z = _standardise(chart)
+    sigma = _chart_sigma(chart)
     values = np.asarray(chart.points, dtype=np.float64)
     found: list[RuleViolation] = []
 
@@ -283,13 +294,15 @@ def nelson_rules(
         )
 
     if 1 in wanted:
-        add(1, [(int(i),) for i in np.flatnonzero(np.abs(z) > 3.0)])
+        add(1, [(i,) for i in _outside_limits(values, chart.limits)])
     if 2 in wanted:
-        add(2, _runs_on_one_side(z, 9))
+        add(2, _runs_on_one_side(values, chart.limits.center, 9))
     if 3 in wanted:
         add(3, _monotone_runs(values, 6))
     if 4 in wanted:
         add(4, _alternating_runs(values, 14))
+    if any(rule >= 5 for rule in wanted):
+        z = (values - chart.limits.center) / sigma
     if 5 in wanted:
         add(5, _k_of_m_beyond(z, 2, 3, 2.0))
     if 6 in wanted:
@@ -326,7 +339,8 @@ def western_electric_rules(
     not Nelson's, which is the sequence that would expose an off-by-one in either.
     """
     wanted = _resolve(rules, WESTERN_ELECTRIC_RULES, "Western Electric")
-    z = _standardise(chart)
+    sigma = _chart_sigma(chart)
+    values = np.asarray(chart.points, dtype=np.float64)
     found: list[RuleViolation] = []
 
     def add(rule: int, windows: list[tuple[int, ...]]) -> None:
@@ -341,12 +355,14 @@ def western_electric_rules(
         )
 
     if 1 in wanted:
-        add(1, [(int(i),) for i in np.flatnonzero(np.abs(z) > 3.0)])
+        add(1, [(i,) for i in _outside_limits(values, chart.limits)])
+    if 2 in wanted or 3 in wanted:
+        z = (values - chart.limits.center) / sigma
     if 2 in wanted:
         add(2, _k_of_m_beyond(z, 2, 3, 2.0))
     if 3 in wanted:
         add(3, _k_of_m_beyond(z, 4, 5, 1.0))
     if 4 in wanted:
-        add(4, _runs_on_one_side(z, 8))
+        add(4, _runs_on_one_side(values, chart.limits.center, 8))
 
     return tuple(sorted(found, key=lambda v: (v.point, v.rule)))

@@ -99,7 +99,18 @@ a value, so it is asserted with no tolerance at all.
 I-MR, EWMA and CUSUM charts assume that one reading says nothing about the next.
 capstat measures the lag-1 autocorrelation `r1` of the series and warns
 (`control-chart.autocorrelated`, `time-weighted.autocorrelated`) when it lies
-outside `±1.96 / sqrt(n)`, the 95 % band NIST recommends for testing randomness.
+outside the 95 % band NIST recommends for testing randomness. The exact
+comparison is `abs(r1) > 1.959963984540054 / sqrt(n)`. Equality leaves the
+warning off. Use the full returned coefficient for this check, since the
+message displays only two decimal places.
+
+The calculation rescales the readings by a power of two and removes any
+residual mean before forming the products. At a close decision, capstat
+checks whether the readings and mean fit a grid on which all the sums are
+exact. Otherwise it recomputes them with integers. The quotient rounds to a
+float once. If the root mean square deviation is at most `2**-43` times the
+largest absolute reading, the correlation remains undefined.
+
 A drift or a sustained shift raises `r1`; so does a process that changes slowly
 compared with how often it is sampled. The caveat cannot tell the two apart.
 
@@ -170,6 +181,14 @@ rules 1-4 on the individuals (or means) chart on top of the limits of both
 charts. The set can be changed everywhere: the rule picker on the page,
 `stability(..., rules=...)`, `"rules"` in the `/compute/stability` request and
 `--rules 1,2` (or `--rules none`) on the command line.
+
+Rule 1 uses the chart limits directly. A reading on a limit is inside.
+Rule 2 needs nine readings strictly on one side of the centre. Rules 3 and
+4 use the ordering of neighbouring readings, so a tie breaks both patterns.
+Fourteen alternating readings of `-1e-200` and `1e-200` therefore trigger
+rule 4 just as `-1` and `1` do. With the default rules the master is unstable
+even if both charts are within limits. The independence warning is separate
+and does not decide the verdict.
 
 The price is false alarms, and per *study* it is higher than the per-point rates
 above suggest, because a study looks at every point and at both charts. Share of

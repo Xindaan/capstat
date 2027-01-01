@@ -31,6 +31,7 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
+from capstat_core._autocorrelation import lag1_for_sample
 from capstat_core._validation import as_sample as _as_sample
 from capstat_core._validation import is_zero_spread
 
@@ -97,20 +98,18 @@ def lag1_autocorrelation(x: npt.ArrayLike) -> float:
              / sum_{i=1}^{n} (y_i - ybar)^2``
 
     Note that the denominator runs over *all* n observations while the
-    numerator runs over the n-1 adjacent pairs; both use the overall mean.
+    numerator runs over the n-1 adjacent pairs. Both use the overall mean.
+    Scaling and recentering preserve the quotient. Near the resolution or
+    warning boundaries, integer arithmetic resolves the rounded coefficient
+    whenever the products and sums are not already known to be exact.
 
     Returns
     -------
     float
-        ``nan`` for a zero-variance sample, where the coefficient is
-        undefined (0/0).
+        ``nan`` for zero spread at the data's resolution (see
+        :func:`~capstat_core._validation.is_zero_spread`).
     """
-    arr = _as_sample(x, minimum=2)
-    dev = _deviations(arr)
-    denominator = float(dev @ dev)
-    if denominator == 0.0:
-        return float("nan")
-    return float(dev[:-1] @ dev[1:]) / denominator
+    return lag1_for_sample(_as_sample(x, minimum=2))
 
 
 def skewness(x: npt.ArrayLike, *, bias: bool = True) -> float:

@@ -1,6 +1,6 @@
 # STATE.md — capstat
 
-Date: 2026-12-27
+Date: 2027-01-01
 
 ## Goal
 
@@ -17,23 +17,13 @@ byte-verified release.
 
 ## Status
 
-- **M1-M6 complete, v0.1.0 released 2026-07-21; repo public** (2026-07-23).
-  Local-only by decision (T-0026): `docker compose up`, no public demo.
-- **Review fixes of 2026-12-14 pushed to `main`** (`d57d870`, CI green):
-  T-0122, T-0107, T-0108 except MSA-3, T-0109, T-0101, T-0103, T-0104,
-  T-0123, T-0124. Gates: pytest
-  1066/1066, coverage 100 %, mypy --strict, ruff, tsc, eslint, prettier,
-  vitest 165/165, Playwright 78/78.
-- **T-0111..T-0114 and T-0128 (semver) on `main`** since 2026-12-25 (`ef5e168`).
-- **On `main` since 2026-12-25 (PR #71):** T-0129 (run
-  rules signal at once), ARCH-8 (CI starts the containers), ARCH-15 (scope
-  rule). Gates there: pytest 1343/1343, coverage 100 %, mypy --strict, ruff,
-  tsc, eslint, prettier, vitest 165/165, `next build`, Playwright 78/78,
-  mkdocs --strict. The container job runs on GitHub only.
-- **0.6.0 is on PyPI** (2026-12-25, `72bce58`), byte-identical with the tag. First
-  release through the safeguarded `publish` (T-0113 with T-0082): green CI on the
-  tag required, only the upload job may publish, lockfiles stamped by
-  release-please. All three jobs passed.
+- **T-0132 and T-0133** fix control chart limits, alternating runs and
+  lag-1 decisions on top of `c6d12d4`. No package release in this change.
+  TASK.md records the commands, 1,428 passing Python tests in two runs,
+  100 % core and API coverage, and the timing comparison.
+- **Released baseline 0.6.0** (2026-12-25, `72bce58`). The manual publish
+  safeguards are T-0113 and T-0082. Local deployment remains the decision
+  in T-0026. This change does not reverify published artifacts.
 - **Third review 2026-10-01** (T-0095..T-0115): open are T-0108 (MSA-3) and
   T-0115.
 - **T-0118:** rounding re-routing of T-0097 switched off until a reference
@@ -42,6 +32,11 @@ byte-verified release.
 
 ## Live risks / pitfalls
 
+- **T-0133** exact arithmetic costs extra on a fine grid near a decision
+  boundary. At 65,536 readings, 0.1084 ms for normal data, 0.1836 ms for
+  the whole-number 1/5 case and 50.4505 ms on the fine grid. All peaked
+  at 525,532 additional traced bytes in the separate scaling check
+  (`scripts/benchmark_rules.py --lag1-scaling`, details in TASK.md).
 - **0.5.0 is breaking:** T-0107 (switching score), T-0103 (Cpm on
   sigma_overall, target inside the spec), T-0104 (Nelson 1-4 in `stability()`
   and the CLI exit code).
@@ -66,13 +61,14 @@ none
 
 ## Last done
 
+- 2027-01-01 **T-0132 and T-0133** tested locally, including the stability
+  response at +/-1e-200 (`apps/api/tests/test_compute.py:375`).
 - 2026-12-27: **T-0078** messages count points from 1; **T-0130** eslint 10. On
   `main` (`a8f507c`), CI green. pytest 1388/1388, coverage
   100 %, vitest 165/165, Playwright 78/78.
 - 2026-12-25: **Release 0.6.0**, with T-0113 (ARCH-17, ARCH-12) and T-0082.
 - 2026-12-25: **T-0129, T-0113 (ARCH-8), T-0114 (ARCH-15)** via pull request.
 - 2026-12-25: **T-0111..T-0114, T-0128** merged.
-- 2026-12-25: **T-0127** Vite 8.3.7 (critical advisory, dev-only).
 <!-- snapshot-ende -->
 
 ## Working method (keeps paying off — do not abandon it under time pressure)

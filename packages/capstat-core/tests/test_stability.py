@@ -32,6 +32,13 @@ def test_steady_master_is_stable() -> None:
     assert report.warnings == ()
 
 
+@pytest.mark.parametrize("scale", [1.0, 1e-164, 1e-200])
+def test_alternation_alone_can_make_the_master_unstable(scale: float) -> None:
+    values = [-scale, scale] * 7
+    assert stability(values, rules=[1, 2, 3]).stable
+    assert not stability(values).stable
+
+
 def test_drifting_master_is_flagged_unstable() -> None:
     data = _steady().copy()
     data[-1] = 12.0  # a clear excursion: the gage moved, the part did not

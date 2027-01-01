@@ -42,6 +42,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import optimize, stats
 
+from capstat_core._autocorrelation import MATERIAL_AUTOCORRELATION
 from capstat_core._validation import as_sample
 from capstat_core.caveats import Caveat
 from capstat_core.descriptive import lag1_autocorrelation, std_dev
@@ -73,10 +74,6 @@ LOW_POWER_SAMPLE_SIZE = 20
 #: 3 % of normal samples at n = 20,000 and under 1 % at n = 100,000
 #: (``scripts/simulate_caveats.py``).
 SHAPIRO_WILK_MAX_SAMPLE_SIZE = 5000
-
-#: |lag-1 autocorrelation| above which the independence assumption underlying
-#: both tests is considered violated, making their p-values untrustworthy.
-MATERIAL_AUTOCORRELATION = 0.2
 
 
 def anderson_darling_pvalue(adjusted_statistic: float) -> float:
